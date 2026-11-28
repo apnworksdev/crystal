@@ -17,7 +17,7 @@ function footerEl() {
 }
 
 /** True when the page has a footer at all (projects hide theirs). */
-export function footerReachable(footer = footerEl()) {
+function footerReachable(footer = footerEl()) {
   if (!footer) return false;
   return getComputedStyle(footer).display !== 'none';
 }

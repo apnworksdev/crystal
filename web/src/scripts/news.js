@@ -14,6 +14,8 @@ let panel = null;
 let index = 0;
 // True while News is open because About opened it.
 let openedWithAbout = false;
+// Counts closes, so a close that was taken back (About reopened mid-close) never ends a later one.
+let closeTurn = 0;
 
 function onProject() {
   return document.body.dataset.page === 'project';
@@ -34,6 +36,24 @@ function applyRatio(target, itemIndex) {
   }
 }
 
+/**
+ * Loads every picture in the panel now. Only the first starts out eager; the rest were lazy,
+ * and Safari on the iPhone never loads a lazy picture that sits hidden inside a scrolling
+ * box once it is shown, so the next or previous item came up empty. There are only a few,
+ * so they all load as soon as the panel opens. Setting the srcset again (or the src) makes a
+ * picture that had already been put off start loading now.
+ */
+function loadAllPictures(target) {
+  target.querySelectorAll('img').forEach((image) => {
+    if (image.loading === 'eager' && (image.complete || image.currentSrc)) return;
+    image.loading = 'eager';
+    if (image.complete && image.naturalWidth) return;
+    const srcset = image.getAttribute('srcset');
+    if (srcset) image.setAttribute('srcset', srcset);
+    else if (image.getAttribute('src')) image.setAttribute('src', image.getAttribute('src'));
+  });
+}
+
 /** Shows item `next` in the news panel. */
 function show(target, next) {
   const items = target.querySelectorAll('.news-panel__item-title');
@@ -52,16 +72,13 @@ function show(target, next) {
   // Phone: the whole pictures area scrolls instead (news.css), so it starts at the top too.
   const area = target.querySelector('.news-panel__images');
   if (area) area.scrollTop = 0;
-  // The next item's first picture starts loading before it's asked for.
-  const upcoming = target.querySelector(
-    `.news-panel__image[data-news-item="${(current + 1) % count}"] img`,
-  );
-  if (upcoming) upcoming.loading = 'eager';
+  loadAllPictures(target);
 }
 
 function reveal(animate) {
   const header = panel?.closest('.site-header');
   if (!header || !panel.isConnected) return;
+  closeTurn += 1;
   panel.hidden = false;
   panel.inert = false;
   show(panel, index);
@@ -78,6 +95,7 @@ function reveal(animate) {
 }
 
 function finishClose() {
+  closeTurn += 1;
   const header = panel?.closest('.site-header');
   header?.removeAttribute('data-news');
   header?.removeAttribute('data-news-closing');
@@ -99,14 +117,15 @@ function close() {
   }
   header.setAttribute('data-news-closing', '');
   announceMotion();
+  const turn = ++closeTurn;
   // It folds down, then narrows back into the header row. The narrowing ends it.
   let done = false;
   const end = (event) => {
     if (done || (event && (event.target !== panel || event.propertyName !== '--news-open'))) return;
     done = true;
     panel.removeEventListener('transitionend', end);
-    // Opened again while it was closing: leave it open.
-    if (header.hasAttribute('data-news-closing')) finishClose();
+    // Opened again while it was closing (or closed again since): leave it to that.
+    if (turn === closeTurn && header.hasAttribute('data-news-closing')) finishClose();
   };
   panel.addEventListener('transitionend', end);
   // Fallback for a background tab, which never runs the transitions.
@@ -134,18 +153,23 @@ function isFolding() {
   return Boolean(panel?.closest('.site-header')?.hasAttribute('data-news-folding'));
 }
 
-/** Whether the header news panel is showing. */
-export function isNewsOpen() {
-  return Boolean(panel && !panel.hidden);
-}
-
 /** About opened: News opens beside it, with About's motion, and closes with it later. */
 export function openNewsWithAbout() {
   if (!panel || onProject()) return;
   // Reopened while a fold was still in progress: start from closed.
   if (isFolding()) finishClose();
   openedWithAbout = true;
-  if (!panel.hidden) return;
+  if (!panel.hidden) {
+    // Phone: About reopened while News was still closing with it. Open it back out from where
+    // it is; otherwise the close finished under About and its News tab came up empty.
+    const header = panel.closest('.site-header');
+    if (header?.hasAttribute('data-news-closing')) {
+      closeTurn += 1;
+      header.removeAttribute('data-news-closing');
+      announceMotion();
+    }
+    return;
+  }
   reveal(true);
 }
 

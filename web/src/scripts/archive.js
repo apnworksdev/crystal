@@ -538,8 +538,7 @@ function easeOpen(header) {
   };
   // The header row may still be sliding into its archive places (News moves out of the row,
   // header.js). The bar opens once that has landed.
-  const wait = Math.max(0, (header.rowSettleAt || 0) - performance.now());
-  if (wait > 0) window.setTimeout(() => requestAnimationFrame(open), wait);
+  if (header.rowSettled) header.rowSettled.then(() => requestAnimationFrame(open));
   else requestAnimationFrame(open);
 }
 

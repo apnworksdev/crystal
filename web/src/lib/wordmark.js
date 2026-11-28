@@ -347,11 +347,6 @@ export function measure(flexes) {
   return { widths, full };
 }
 
-/** The word at rest (every letter at its narrowest), in units. */
-export function restWidth() {
-  return measure(Array(WORD.length).fill(FORCE_COMPRESSED_FLEX)).full;
-}
-
 /**
  * Where each letter goes in a W × H box.
  *  - `inner` set: the word is that share of the box's width, centred (the intro, the mirror).

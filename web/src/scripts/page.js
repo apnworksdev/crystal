@@ -7,6 +7,7 @@ import { setUpNews } from './news.js';
 import { setUpHeaderScroll } from './header-scroll.js';
 import { navigate } from 'astro:transitions/client';
 import {
+  clearEnterCover,
   coverBusy,
   enterPending,
   enterSource,
@@ -210,6 +211,47 @@ function plainClick(event) {
   return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 }
 
+// Quick clicks used to start two page changes: a section link, then a project card while the
+// section's leave motion was still playing, went to the section and then to the project.
+// Each click takes a turn, and only the latest may navigate once its motion is done. Once a
+// page change has been handed to the router (or a project's cover has started), further
+// clicks wait for the new page; the safety timer frees them if the change never arrives.
+let navTurn = 0;
+let committed = false;
+// The address the last of our own page changes went to, so the router's event for it is told
+// apart from the back and forward buttons.
+let ownHref = '';
+let commitTimer = 0;
+const COMMIT_MAX_MS = 6000;
+
+function commit() {
+  committed = true;
+  window.clearTimeout(commitTimer);
+  commitTimer = window.setTimeout(release, COMMIT_MAX_MS);
+}
+
+function release() {
+  committed = false;
+  window.clearTimeout(commitTimer);
+}
+
+/** Loads `href`: through the router when it is on, or as a normal page load. */
+function go(href, routed) {
+  // A plain page load sends no router event to clear it, and the page is replaced anyway.
+  ownHref = routed ? href : '';
+  if (routed) navigate(href);
+  else location.assign(href);
+}
+
+function sameAddress(href, url) {
+  try {
+    const target = new URL(href, location.href);
+    return target.pathname === url.pathname && target.search === url.search;
+  } catch {
+    return false;
+  }
+}
+
 document.addEventListener('click', (event) => {
   if (!(event.target instanceof Element)) return;
   const link = event.target.closest('a[href]');
@@ -224,9 +266,16 @@ document.addEventListener('click', (event) => {
     return;
   }
   if (url.origin !== location.origin) return;
+  if (!plainClick(event) || (link.target && link.target !== '_self')) {
+    rememberSiteClick(location.pathname);
+    return;
+  }
+  // A page change is already on its way: this click would start a second one.
+  if (committed) {
+    event.preventDefault();
+    return;
+  }
   rememberSiteClick(location.pathname);
-
-  if (!plainClick(event) || (link.target && link.target !== '_self')) return;
   if (url.pathname === location.pathname && url.search === location.search) {
     // Same page, such as the logo on Home: About still folds away.
     leaveAbout();
@@ -250,15 +299,23 @@ document.addEventListener('click', (event) => {
     if (!source) return;
 
     event.preventDefault();
-    const motion = [startEnterCover(source)];
+    // The cover takes over the whole screen: nothing else may start a page change now.
+    const turn = ++navTurn;
+    commit();
+    const motion = [startEnterCover(source, { keepOrigin: !routed })];
     if (routed) rememberHeaderBox();
     else {
       rememberHeaderHome();
       motion.push(slideHeaderDown());
     }
     Promise.all(motion).then(() => {
-      if (routed) navigate(href);
-      else location.assign(href);
+      // The back or forward button won meanwhile. The cover marked itself for the project
+      // as it landed (cover.js), after the router's event had already cleared that.
+      if (turn !== navTurn) {
+        clearEnterCover();
+        return;
+      }
+      go(href, routed);
     });
     return;
   }
@@ -268,20 +325,29 @@ document.addEventListener('click', (event) => {
     return;
   }
   event.preventDefault();
+  const turn = ++navTurn;
   // About folds away first, then the header changes section as usual.
   const header = leaveAbout()
     .then(() => leaveProduct(url.pathname))
     .then(() => prepareSectionLeave(url.pathname));
-  Promise.all([header, fadeContentOut(), fadePlayerOut()]).then(([go]) => {
-    if (!go) return;
+  Promise.all([header, fadeContentOut(), fadePlayerOut()]).then(([proceed]) => {
+    // A later click (another section, or a project) took over.
+    if (!proceed || turn !== navTurn) return;
     headerLeft = true;
-    if (routed) navigate(href);
-    else location.assign(href);
+    commit();
+    go(href, routed);
   });
 }, true);
 
 // Covers every routed page change, including the browser's back and forward buttons.
 document.addEventListener('astro:before-preparation', (event) => {
+  // Not one of ours (back or forward): a click still in its leave motion, or a project's cover
+  // still growing, must not follow it with its own page change.
+  const own = Boolean(ownHref) && sameAddress(ownHref, event.to);
+  ownHref = '';
+  if (!own) navTurn += 1;
+  // A cover marked for a project that is no longer where this goes (back pressed as it grew).
+  if (enterPending() && !projectSlug(event.to.pathname)) clearEnterCover();
   const cover = enterPending() || leavePending() || coverBusy();
   const clicked = headerLeft;
   headerLeft = false;
@@ -297,14 +363,15 @@ document.addEventListener('astro:before-preparation', (event) => {
   };
 });
 
-document.addEventListener('astro:before-swap', () => {
+document.addEventListener('astro:before-swap', (event) => {
   contentOut = null;
   clearPlayerFade();
   rememberHeaderBox();
   rememberHeaderRow();
   // The header is persisted, so is-arriving has to be on it before the project styles land.
+  // Only for a project: a cover overtaken by the back button can still mark itself late.
   try {
-    if (sessionStorage.getItem('crystal-cover-enter') === '1') {
+    if (enterPending() && projectSlug(event.to.pathname)) {
       document.querySelector('.site-header')?.classList.add('is-arriving');
     }
   } catch {
@@ -313,13 +380,18 @@ document.addEventListener('astro:before-swap', () => {
 });
 
 setUpPage();
-document.addEventListener('astro:after-swap', setUpPage);
+document.addEventListener('astro:after-swap', () => {
+  release();
+  setUpPage();
+});
 
 // A page restored from the back/forward cache (Safari keeps one for every page) comes back
 // exactly as it was left: under a full-screen cover, faded out, or with the header mid-move.
 // Clear all of that so it never reopens blank.
 addEventListener('pageshow', (event) => {
   if (!event.persisted) return;
+  release();
+  navTurn += 1;
   document.querySelectorAll('.project-cover').forEach((layer) => layer.remove());
   const element = content();
   element?.getAnimations().forEach((animation) => animation.cancel());

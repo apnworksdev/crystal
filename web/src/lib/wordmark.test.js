@@ -9,7 +9,6 @@ import {
   layout,
   letterPath,
   measure,
-  restWidth,
   tToFlex,
   waveFlex,
 } from './wordmark.js';
@@ -22,7 +21,7 @@ test('flex and blend convert back and forth', () => {
 
 test('the still word is every letter at its narrowest', () => {
   for (const ch of WORD) assert.equal(flexToT(FORCE_COMPRESSED_FLEX), 0, ch);
-  assert.ok(Math.abs(restWidth() - 77.09) < 0.01);
+  assert.ok(Math.abs(measure(rest()).full - 77.09) < 0.01);
 });
 
 test('a moving word keeps one total width however its letters move', () => {

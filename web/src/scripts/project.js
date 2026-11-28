@@ -186,6 +186,14 @@ function slideHeader() {
 }
 
 const HEADER_HOME_KEY = 'crystal-header-home';
+
+/** Resolves when the header's move ends, or after its length if a background tab never runs it. */
+function settledMove(animation) {
+  return Promise.race([
+    animation.finished.catch(() => {}),
+    new Promise((resolve) => window.setTimeout(resolve, MOVE_MS + 80)),
+  ]);
+}
 const SLIDE_EASE = EASE_OUT;
 
 /** Where the header sits before a project opens. Used to slide it back on a full page load. */
@@ -228,11 +236,11 @@ export function slideHeaderDown() {
     ],
     { duration: MOVE_MS, easing: SLIDE_EASE, fill: 'forwards' },
   );
-  return animation.finished.catch(() => {});
+  return settledMove(animation);
 }
 
 /** Slides the player bar back to the header box saved on the way in. */
-export function slideHeaderHome() {
+function slideHeaderHome() {
   const header = document.querySelector('.site-header');
   let home = null;
   try {
@@ -258,17 +266,7 @@ export function slideHeaderHome() {
     ],
     { duration: MOVE_MS, easing: SLIDE_EASE, fill: 'forwards' },
   );
-  return animation.finished.catch(() => {});
-}
-
-/** Waits out the open page morph so playback can land on a black frame. */
-function whenViewTransitionsDone() {
-  const animations = document.getAnimations().filter((animation) => {
-    const pseudo = animation.effect?.pseudoElement;
-    return typeof pseudo === 'string' && pseudo.includes('view-transition');
-  });
-  if (!animations.length) return Promise.resolve();
-  return Promise.all(animations.map((animation) => animation.finished.catch(() => {})));
+  return settledMove(animation);
 }
 
 // How long a video may take to show its first frame before its poster covers the black.
@@ -947,7 +945,6 @@ export function setUpProject() {
   };
 
   whenIntroDone()
-    .then(() => whenViewTransitionsDone())
     .then(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
     .then(() => {
       if (signal.aborted) return;

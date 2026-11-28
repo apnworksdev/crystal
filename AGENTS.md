@@ -209,6 +209,13 @@ Single documents have fixed IDs equal to their type name and are listed in `SING
   motion. Opening or closing a project uses the black cover instead. Anything a script has to place, such as a
   reel or strip, must be in place by the end of its setup, before the fade-in starts. Wait on animations with a timer
   fallback too, because a background tab never starts them.
+- **Page changes take turns.** `page.js` gives each link click a turn and only the latest one navigates once its leave
+  motion is done; once a change is handed to the router (or a project's cover starts), further in-site clicks wait
+  for the new page. The back and forward buttons, or a script's own `navigate()` or `history.back()`, cancel any click
+  still in its leave motion.
+- **Motion that starts as a page or view is laid out** (the header glide, the row slide) goes through `startAfterPaint`
+  or `glideFrom` in `header.js`. They hold the first frame until the page has settled, so a heavy first frame can't
+  eat the fastest part of the expo-out and read as a jump.
 - **Preview has no page transitions.** It uses normal page loads because click-to-edit needs a stable page, so test
   transitions with `npm run dev` or `dev:all`.
 - **Project pages look up their slug at runtime.** `pages/projects/[slug].astro` uses the slug instead of

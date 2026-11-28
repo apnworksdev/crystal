@@ -5,7 +5,7 @@
 // goes back towards the middle by whole sets of rows, which looks exactly the same. Only
 // the rows scroll; the still and the column bar above them stay put.
 
-import { closeNav, glideFrom, headerGlideMs, settleHeaderPlace } from './header.js';
+import { closeNav, glideFrom, headerGlideMs, settleHeaderPlace, startAfterPaint } from './header.js';
 
 const VIEW_KEY = 'work-view';
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -474,15 +474,29 @@ let switching = null;
 const FADE_IN_MS = 700;
 const FADE_EASING = 'cubic-bezier(0.4, 0, 0.2, 1)';
 
+function shownView() {
+  return document.body.dataset.workView === 'list' ? 'list' : 'reel';
+}
+
 function switchView(view) {
   const content = document.querySelector('main');
   if (reducedMotion.matches || !content) {
+    switching = null;
     setView(view);
     return;
   }
-  const generation = (switching = {});
+  // Each fade starts from where the last one left the content, so a quick change of mind
+  // never flashes it back to full first.
+  const from = Number(getComputedStyle(content).opacity);
   content.getAnimations().forEach((animation) => animation.cancel());
-  const out = content.animate([{ opacity: 1 }, { opacity: 0 }], {
+  if (view === shownView()) {
+    // Back to the view still on screen before the other one came in: it just fades back.
+    switching = null;
+    content.animate([{ opacity: from }, { opacity: 1 }], { duration: 160, easing: 'ease-out' });
+    return;
+  }
+  const generation = (switching = { view });
+  const out = content.animate([{ opacity: from }, { opacity: 0 }], {
     duration: 160,
     easing: 'ease-in',
     fill: 'forwards',
@@ -505,7 +519,8 @@ function switchView(view) {
       glideFrom(content, 0, before - after, ms);
     }
     // On an even curve: on the expo-out the view was most of the way in on its first frame.
-    content.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE_IN_MS, easing: FADE_EASING });
+    // Held with the glide (startAfterPaint), so the view fades in as it starts to move.
+    startAfterPaint(content.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE_IN_MS, easing: FADE_EASING }));
     switching = null;
   });
 }
@@ -545,7 +560,9 @@ document.addEventListener('click', (event) => {
 
   const viewButton = event.target.closest('[data-view]');
   if (viewButton) {
-    const current = document.body.dataset.workView === 'list' ? 'list' : 'reel';
+    // While a switch is fading out, it is the view being shown: a quick List then Stack used
+    // to drop the second tap (Stack was still showing) and land on the list.
+    const current = switching?.view ?? shownView();
     if (viewButton.dataset.view !== current) switchView(viewButton.dataset.view);
     return;
   }

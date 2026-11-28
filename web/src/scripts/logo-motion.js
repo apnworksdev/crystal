@@ -26,7 +26,7 @@ function audio() {
 }
 
 /** The header logo's wordmark. The header persists across pages, so it is made once. */
-export function headerWordmark() {
+function headerWordmark() {
   const canvas = document.querySelector('.site-header__logo [data-wordmark]');
   if (!canvas) return null;
   if (header?.canvas !== canvas) {

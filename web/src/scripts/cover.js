@@ -134,7 +134,7 @@ function createLayer(picture, rect) {
 }
 
 /** Grows the picture in `source` to the screen. Resolves true when the next page can load. */
-export function startEnterCover(source) {
+export function startEnterCover(source, { keepOrigin = true } = {}) {
   if (busy || reducedMotion.matches) return Promise.resolve(false);
   const rect = source.getBoundingClientRect();
   if (rect.width < 2 || rect.height < 2) return Promise.resolve(false);
@@ -145,11 +145,17 @@ export function startEnterCover(source) {
   // Outside <body>, so the router's swap leaves it in place.
   document.documentElement.append(layer);
   carried = layer;
+  // Only a plain page load (preview) shrinks back onto this box (leaveCoverShrink). Routed
+  // pages find the picture again on the page they return to (playLeaveCover).
   try {
-    sessionStorage.setItem(
-      ORIGIN_KEY,
-      JSON.stringify({ top: rect.top, left: rect.left, width: rect.width, height: rect.height }),
-    );
+    if (keepOrigin) {
+      sessionStorage.setItem(
+        ORIGIN_KEY,
+        JSON.stringify({ top: rect.top, left: rect.left, width: rect.width, height: rect.height }),
+      );
+    } else {
+      sessionStorage.removeItem(ORIGIN_KEY);
+    }
   } catch {
     // Leave can still run. It just will not shrink onto this picture.
   }
@@ -184,9 +190,15 @@ function handOff() {
   if (!layer?.isConnected) return;
   const project = document.querySelector('[data-project]');
   if (!project) {
-    // Not a project after all (an error page, or the back button mid-way).
+    // Not a project after all (an error page, or the back button mid-way): the black fades
+    // off the page instead of vanishing in one frame.
     carried = null;
-    layer.remove();
+    if (reducedMotion.matches) {
+      layer.remove();
+      return;
+    }
+    const fade = layer.animate([{ opacity: 1 }, { opacity: 0 }], { duration: HANDOFF_MS, easing: 'ease', fill: 'forwards' });
+    settled(fade, HANDOFF_MS).then(() => layer.remove());
     return;
   }
   const started = new Promise((resolve) => {
@@ -235,6 +247,15 @@ export function takeEnterCover() {
     return entered;
   } catch {
     return false;
+  }
+}
+
+/** Forgets a cover marked for a project that is not being opened after all. */
+export function clearEnterCover() {
+  try {
+    sessionStorage.removeItem(ENTER_KEY);
+  } catch {
+    // Nothing held, then.
   }
 }
 

@@ -90,7 +90,6 @@ function syncCurrentSection(header, currentHref, { foldProject = false } = {}) {
     if (foldProject) closeHeaderProject(header);
     else setHeaderProject(null);
   }
-  alignWorkViews(header);
 }
 
 function measureBubbles(header) {
@@ -108,43 +107,29 @@ function measureBubbles(header) {
   nav.style.width = previousNav;
 }
 
-function menuDrops() {
-  // Desktop menus open sideways and push the page. Phone menus are a column (CSS).
-  // Kept as a function so call sites stay readable; always false for now.
-  return false;
-}
-
-function listMenu(header) {
-  if (!menuDrops()) return null;
-  return header.querySelector('.site-header__nav');
-}
-
+/** The pieces that grow and fold with the menu (--bubble): its links. */
 function bubbleTargets(header) {
-  const targets = [...navLinks(header)];
-  const menu = listMenu(header);
-  if (menu) targets.push(menu);
-  return targets;
+  return [...navLinks(header)];
 }
 
-function measureListNav(header) {
-  const menu = listMenu(header);
-  if (!menu) return;
-  const extras = [...menu.querySelectorAll('.site-header__link:not([aria-current="page"])')];
-  if (!extras.length) return;
-  const top = menu.getBoundingClientRect().bottom;
-  const bottom = Math.max(...extras.map((link) => link.getBoundingClientRect().bottom));
-  menu.style.setProperty('--list-nav-drop', `${Math.ceil(bottom - top)}px`);
+/** The menu has folded away: the closed row, with nothing left over from the motion. */
+function settleMenuClosed(header) {
+  window.clearTimeout(closeTimer);
+  bubbleTargets(header).forEach((target) => target.style.removeProperty('--bubble'));
+  header.removeAttribute('data-open');
+  header.removeAttribute('data-closing');
+  productMenuClosed();
+  fadeViewsIn(header);
 }
 
-function alignWorkViews(header) {
-  const nav = header.querySelector('.site-header__nav');
-  nav?.style.removeProperty('--work-views-left');
-  nav?.style.removeProperty('--work-views-width');
-}
-
-function alignListNav(header) {
-  if (document.body.dataset.workView !== 'list') return;
-  alignWorkViews(header);
+/** How long the whole fold takes, last link included, with a margin: the fallback for when
+    the links' transitionend never comes (a background tab, or a page change cutting it short). */
+function menuFoldAllMs(header) {
+  const style = getComputedStyle(header);
+  const fold = parseFloat(style.getPropertyValue('--fold-duration')) * 1000;
+  const stagger = parseFloat(style.getPropertyValue('--fold-stagger'));
+  const links = navLinks(header).length;
+  return (Number.isFinite(fold) ? fold : 500) + (Number.isFinite(stagger) ? stagger : 30) * links + 250;
 }
 
 // Phone: List and Stack sit where the column opens. They fade out in place instead of
@@ -186,6 +171,9 @@ function fadeViewsIn(header) {
   endViewsFade();
   const views = header.querySelector('[data-work-views]');
   if (!phone.matches || reducedMotion.matches || !views || views.hidden) return;
+  // Leaving Work (a section tapped in the menu): List and Stack stay away while the menu
+  // closes and the page changes. Fading them back in here showed them for a moment.
+  if (header.classList.contains('is-views-out')) return;
   if (views.getAnimations().length) return;
   views.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE_IN_MS, easing: FADE_EASING });
 }
@@ -206,7 +194,6 @@ function applyNav(open, moveFocus, currentHref, { fromAbout = false } = {}) {
   toggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
 
   syncCurrentSection(header, currentHref, { foldProject: open });
-  alignListNav(header);
 
   if (open) {
     // On a phone the menu column would cover the news, so opening it closes the news.
@@ -229,15 +216,11 @@ function applyNav(open, moveFocus, currentHref, { fromAbout = false } = {}) {
     // The x stays beside the menu, so it stays clickable to close.
     toggle.removeAttribute('inert');
     if (moveFocus) {
-      const focusTarget = menuDrops()
-        ? nav.querySelector('a:not([aria-current="page"])')
-        : nav.querySelector('a');
-      focusTarget?.focus();
+      nav.querySelector('a')?.focus();
     }
     if (wasSettled) return;
 
     header.classList.remove('is-settled');
-    measureListNav(header);
     const links = bubbleTargets(header);
     // Opened again while it was still closing: the close left its own --bubble values,
     // so pin the current size, then let the stylesheet grow every bubble to 1. Reversing
@@ -269,7 +252,7 @@ function applyNav(open, moveFocus, currentHref, { fromAbout = false } = {}) {
   document.dispatchEvent(new CustomEvent('crystal:menu-motion'));
   // A menu link leaves the page with the footer still up, so only a plain close lowers it.
   if (currentHref === undefined) {
-    lowerMenuFooter();
+    lowerFooter();
     updateFooterPush();
   }
 
@@ -299,12 +282,12 @@ function applyNav(open, moveFocus, currentHref, { fromAbout = false } = {}) {
       link.style.setProperty('--bubble', '0');
     });
     if (currents.every((current) => parseFloat(current) === 0)) {
-      links.forEach((link) => link.style.removeProperty('--bubble'));
-      header.removeAttribute('data-open');
-      header.removeAttribute('data-closing');
-      productMenuClosed();
-      fadeViewsIn(header);
+      settleMenuClosed(header);
+      return;
     }
+    closeTimer = window.setTimeout(() => {
+      if (!navOpen && header.isConnected && header.hasAttribute('data-closing')) settleMenuClosed(header);
+    }, menuFoldAllMs(header));
   };
 
   header.classList.remove('is-settled');
@@ -965,9 +948,7 @@ function menuCloseMs(header) {
   const fold = parseFloat(style.getPropertyValue('--fold-duration')) * 1000 * 0.6;
   const stagger = parseFloat(style.getPropertyValue('--fold-stagger'));
   if (!Number.isFinite(fold) || !Number.isFinite(stagger)) return motionMs(header);
-  // The archive's drop-down wipes in whole. The rest, the phone column included, stagger.
-  const steps = menuDrops() ? 0 : navLinks(header).length - 1;
-  return fold + stagger * steps;
+  return fold + stagger * (navLinks(header).length - 1);
 }
 
 function motionMs(header) {
@@ -1093,23 +1074,13 @@ export function prepareSectionLeave(nextPathname, currentPathname = location.pat
   if (current === '/work') header.classList.add('is-views-out');
 
   const project = closeHeaderProject(header);
-  const section = navOpen
-    ? (() => {
-        const drops = menuDrops();
-        if (drops) {
-          // The archive's drop-down keeps its own link in the row while it folds away,
-          // then the row changes section the way a closed menu does.
-          applyNav(false, false, current);
-          // The swap needs the drop-down fully gone (data-open off), not just visually landed.
-          const fold = parseFloat(getComputedStyle(header).getPropertyValue('--fold-duration')) * 1000 || 400;
-          return delay(fold + 60).then(() =>
-            generation === leaveGeneration ? swapClosedSection(header, current, next, generation) : null,
-          );
-        }
-        applyNav(false, false, next);
-        return delay(menuCloseMs(header) + 40);
-      })()
-    : swapClosedSection(header, current, next, generation);
+  let section;
+  if (navOpen) {
+    applyNav(false, false, next);
+    section = delay(menuCloseMs(header) + 40);
+  } else {
+    section = swapClosedSection(header, current, next, generation);
+  }
 
   return proceed(Promise.all([section, project, collapseArchive()]));
 }
@@ -1155,15 +1126,60 @@ export function settleHeaderPlace(header = document.querySelector('.site-header'
   });
 }
 
+// A frame this quick is a calm one (30fps still counts). The hold never lasts longer than
+// this from its first frame; a background tab, which runs no frames, starts it after
+// HOLD_IDLE_MS.
+const CALM_FRAME_MS = 40;
+const HOLD_MAX_MS = 300;
+const HOLD_IDLE_MS = 1000;
+
+/**
+ * Holds `animation` on its first frame while the page is still busy laying itself out, then
+ * plays it from rest. A glide starts in the same moment a new page or view is laid out, and
+ * the next frames can take 60-100ms (the Awards page clones its list, for one). The expo-out
+ * covers its fastest stretch in exactly that time, so the header jumped 100px or more in one
+ * frame. It now waits for two calm frames in a row (a few hundredths of a second on a light
+ * page), never more than HOLD_MAX_MS. The timer covers a background tab, which never runs
+ * frames. `onStart` runs as it starts.
+ */
+export function startAfterPaint(animation, onStart) {
+  if (!animation) return animation;
+  animation.pause();
+  // Counted from the first frame: the page change that set this up can itself be one long frame.
+  let t0 = 0;
+  let last = 0;
+  let calm = 0;
+  let started = false;
+  const start = () => {
+    if (started) return;
+    started = true;
+    if (animation.playState === 'paused') animation.play();
+    onStart?.();
+  };
+  const frame = (now) => {
+    if (started) return;
+    if (!t0) t0 = now;
+    calm = last && now - last < CALM_FRAME_MS ? calm + 1 : 0;
+    last = now;
+    if (calm >= 2 || now - t0 >= HOLD_MAX_MS) start();
+    else requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+  window.setTimeout(start, HOLD_IDLE_MS);
+  return animation;
+}
+
 /** Slides `element` from `dx`, `dy` pixels away to where it is now. */
 export function glideFrom(element, dx, dy, ms = headerGlideMs()) {
   if (!element || reducedMotion.matches || (Math.abs(dx) < 1 && Math.abs(dy) < 1)) return null;
   // Added to the header's own translate (header-scroll.js), not instead of it.
-  return element.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0px 0px' }], {
-    duration: ms,
-    easing: EXPO_OUT,
-    composite: 'add',
-  });
+  return startAfterPaint(
+    element.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0px 0px' }], {
+      duration: ms,
+      easing: EXPO_OUT,
+      composite: 'add',
+    }),
+  );
 }
 
 // Where the header box was before a section change. Project pages move it themselves
@@ -1221,6 +1237,10 @@ function slideHeaderRow(header) {
   const after = rowPlaces(header);
   const ms = parseFloat(getComputedStyle(header).getPropertyValue('--grow-duration')) * 1000 || 500;
   let moved = false;
+  let resolveRowStarted = null;
+  const rowStarted = new Promise((resolve) => {
+    resolveRowStarted = resolve;
+  });
   after.forEach((place, element) => {
     const from = before.get(element);
     if (!from) return;
@@ -1228,15 +1248,20 @@ function slideHeaderRow(header) {
     const dy = from.y - place.y;
     if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
     moved = true;
-    element.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0px, 0px)' }], {
-      duration: ms,
-      easing: EXPO_OUT,
-      composite: 'add',
-    });
+    // Held with the header's own glide (glideFrom), so the row and the header move as one.
+    startAfterPaint(
+      element.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0px, 0px)' }], {
+        duration: ms,
+        easing: EXPO_OUT,
+        composite: 'add',
+      }),
+      resolveRowStarted,
+    );
   });
-  // When the slide has visually landed on the expo-out. The archive waits for it before its
-  // column bar opens, so the two never move over each other (archive.js).
-  header.rowSettleAt = moved ? performance.now() + ms * 0.56 : 0;
+  // Settles when the slide has visually landed on the expo-out (it may be held a moment
+  // first, startAfterPaint). The archive waits for it before its column bar opens, so the
+  // two never move over each other (archive.js).
+  header.rowSettled = moved ? rowStarted.then(() => delay(ms * 0.56)) : null;
 }
 
 /** Syncs the active link without replaying the open/close menu animation. */
@@ -1248,8 +1273,6 @@ export function setUpHeader() {
   leftFromAbout = false;
 
   syncCurrentSection(header);
-  alignListNav(header);
-  alignWorkViews(header);
   updateFooterPush();
 
   const nav = header.querySelector('.site-header__nav');
@@ -1301,8 +1324,12 @@ export function setUpHeader() {
     header.classList.remove('is-section-swap');
     // Quick clicks through the menu could leave an old section's link held open; only
     // this page's section shows in the closed row.
+    // A menu link that left the page also cut the fold short, so its links kept the folded
+    // --bubble: 0 the stylesheet already gives a closed row. Both go: the next opening starts clean.
+    window.clearTimeout(closeTimer);
     navLinks(header).forEach((link) => {
-      if (!link.hasAttribute('aria-current') && link.style.getPropertyValue('--bubble').trim() === '1') {
+      const bubble = link.style.getPropertyValue('--bubble').trim();
+      if (bubble === '0' || (!link.hasAttribute('aria-current') && bubble === '1')) {
         link.style.removeProperty('--bubble');
       }
     });
@@ -1535,11 +1562,6 @@ if (newsPanel && 'ResizeObserver' in window) {
   }).observe(newsPanel);
 }
 
-/** Puts the footer back below the screen when the menu closes. */
-function lowerMenuFooter() {
-  lowerFooter();
-}
-
 /** Phone, header docked at the bottom: the footer pushes it up as it arrives. The
     stylesheet stops it at the middle. */
 function updateFooterPush() {
@@ -1560,19 +1582,11 @@ function updateFooterPush() {
 
 window.addEventListener('scroll', updateFooterPush, { passive: true });
 
-window.addEventListener('resize', () => {
-  updateFooterPush();
-  const header = document.querySelector('.site-header');
-  if (!header) return;
-  alignListNav(header);
-  alignWorkViews(header);
-  if (header.hasAttribute('data-open')) measureListNav(header);
-});
+window.addEventListener('resize', updateFooterPush);
 
 document.addEventListener('transitionend', (event) => {
   if (event.propertyName !== '--bubble') return;
-  // The links, or the archive's drop-down itself, which can end after them.
-  if (!(event.target instanceof Element) || !event.target.matches('.site-header__link, .site-header__nav')) return;
+  if (!(event.target instanceof Element) || !event.target.matches('.site-header__link')) return;
   const header = event.target.closest('.site-header');
   if (!header || header.classList.contains('is-section-swap')) return;
   // The links run one after another, so the menu has settled only once the last one ends.
@@ -1582,17 +1596,12 @@ document.addEventListener('transitionend', (event) => {
     ),
   );
   if (running) return;
-  bubbleTargets(header).forEach((target) => target.style.removeProperty('--bubble'));
-  if (!navOpen) header.querySelector('.site-header__nav')?.style.removeProperty('--bubble');
   if (navOpen) {
+    bubbleTargets(header).forEach((target) => target.style.removeProperty('--bubble'));
     header.classList.add('is-settled');
     bumpMenuIdle();
     fitFooterToToggle(header);
   } else {
-    header.removeAttribute('data-open');
-    header.removeAttribute('data-closing');
-    productMenuClosed();
-    fadeViewsIn(header);
+    settleMenuClosed(header);
   }
-  alignWorkViews(header);
 });
