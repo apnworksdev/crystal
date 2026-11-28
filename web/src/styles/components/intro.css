@@ -61,6 +61,7 @@ html.intro-play .site-header__player,
 html.intro-play .site-header__context,
 html.intro-play .site-header__toggle,
 html.intro-play .site-header__nav,
+html.intro-play .site-header__columns,
 html.intro-play main,
 html.intro-play .site-footer {
   visibility: hidden;
@@ -70,8 +71,13 @@ html.intro-play:not(.intro-landed) body[data-page='project'] .site-header {
   background: transparent;
 }
 
+/* The rest of the header (the section, List and Stack, the archive's column bar, the +)
+   comes in together, after the logo has landed. The column bar showed through the whole
+   intro, and the section popped in only after the page. */
 html.intro-play .site-header__context,
 html.intro-play .site-header__toggle,
+html.intro-play .site-header__nav,
+html.intro-play .site-header__columns,
 html.intro-play main,
 html.intro-play .site-footer {
   opacity: 0;
@@ -82,7 +88,9 @@ html.intro-play.intro-landed .site-header__logo {
 }
 
 html.intro-play.intro-header .site-header__context,
-html.intro-play.intro-header .site-header__toggle {
+html.intro-play.intro-header .site-header__toggle,
+html.intro-play.intro-header .site-header__nav,
+html.intro-play.intro-header .site-header__columns {
   visibility: visible;
 }
 
@@ -130,7 +138,8 @@ html.intro-play.intro-page .site-footer {
   html.intro-play .site-header__player,
   html.intro-play .site-header__context,
   html.intro-play .site-header__toggle,
-  html.intro-play .site-header__nav {
+  html.intro-play .site-header__nav,
+  html.intro-play .site-header__columns {
     visibility: visible;
     opacity: 1;
     pointer-events: auto;

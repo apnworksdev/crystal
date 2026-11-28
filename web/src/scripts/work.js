@@ -64,12 +64,16 @@ function originalRows() {
 // How far a scroll can run each way before it reaches the copies' end: more than a fast
 // fling on a phone covers, so a fling never hits the end.
 const LOOP_REACH = 9000;
-// A pause in scroll events this long means it has stopped (Safari has no scrollend).
-const LOOP_PAUSE_MS = 140;
+// A pause in scroll events this long means it has stopped. Only a guess, for browsers with no
+// scrollend (Safari before 26): a trackpad or finger resting mid-scroll pauses too, and moving
+// the list then read as a jump. With scrollend it is only a late safety net.
+const LOOP_PAUSE_MS = 'onscrollend' in window ? 1000 : 140;
 // The height of one set of rows, and the scroll position with the real rows at the top.
 let period = 0;
 let home = 0;
 let loopTimer = 0;
+// A finger is on the rows. Moving the scroll under it read as the list jumping.
+let touching = false;
 
 /** The list of rows (the li items). */
 function rowsElement() {
@@ -179,11 +183,16 @@ function followCurrentRowSoon() {
 function recentre() {
   const rowsEl = scrollBox();
   if (!rowsEl || period <= 0 || list.hidden) return;
+  // A finger resting on the rows sends no scroll events, which looked like a stop: wait for
+  // it to lift (touchend runs this again).
+  if (touching) return;
   const away = rowsEl.scrollTop - home;
   const sets = away > 0 ? Math.floor(away / period) : Math.ceil(away / period);
   if (!sets) return;
   endLight();
   rowsEl.scrollTop -= sets * period;
+  // A row being brought to the line is the same row a few sets back now.
+  if (pick) pick.top -= sets * period;
   // Same rows on screen, but other copies: the mark follows to the one in view.
   if (shownRow && stillHref) markShown(visibleRowFor(stillHref));
 }
@@ -205,14 +214,86 @@ function onListScrollEnd(event) {
   recentre();
 }
 
-/** The still and the column bar do not scroll. A wheel over them moves the rows. */
+/* ---------- Wheel over the still and the column bar ----------
+
+   They do not scroll, so a wheel over them moves the rows from here. The rows snap
+   (project-list.css), and a snapping box puts every scroll made from script straight back on
+   its row: a trackpad's few pixels a step did nothing, then a bigger one lurched a whole row.
+   While the wheel runs the snapping is off; once it stops, the rows glide to the nearest row
+   and it comes back on, as a scroll over the rows themselves ends. */
+
+let wheelTimer = 0;
+let wheelBox = null;
+// The glide to the nearest row under way, so a stale end never puts snapping back mid-wheel.
+let landing = null;
+const WHEEL_PAUSE_MS = 120;
+const WHEEL_LAND_MS = 450;
+
+function snapBack(rowsEl) {
+  window.clearTimeout(wheelTimer);
+  wheelTimer = 0;
+  landing = null;
+  if (wheelBox === rowsEl) wheelBox = null;
+  rowsEl.style.scrollSnapType = '';
+}
+
+/** The scroll position that puts the nearest row on the snap line, or null. */
+function nearestRowTop(rowsEl) {
+  const items = [...(rowsElement()?.children ?? [])].filter(
+    (item) => !item.hidden && !item.hasAttribute('data-work-spacer') && item.style.display !== 'none',
+  );
+  if (!items.length) return null;
+  const pad = parseFloat(getComputedStyle(rowsEl).scrollPaddingTop) || 0;
+  const base = items[0].offsetTop;
+  const padTop = parseFloat(getComputedStyle(rowsElement()).paddingTop) || 0;
+  // Where each row's snap position is, in the scroll (rows are in order).
+  const place = (item) => padTop + item.offsetTop - base - pad;
+  const now = rowsEl.scrollTop;
+  let low = 0;
+  let high = items.length - 1;
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2);
+    if (place(items[mid]) <= now) low = mid;
+    else high = mid - 1;
+  }
+  const before = place(items[low]);
+  const after = items[low + 1] ? place(items[low + 1]) : before;
+  return now - before <= after - now ? before : after;
+}
+
+function landWheel(rowsEl) {
+  wheelTimer = 0;
+  if (!rowsEl.isConnected) return snapBack(rowsEl);
+  const target = nearestRowTop(rowsEl);
+  if (target === null || Math.abs(target - rowsEl.scrollTop) < 1 || reducedMotion.matches) {
+    if (target !== null) rowsEl.scrollTop = target;
+    snapBack(rowsEl);
+    return;
+  }
+  const glide = {};
+  landing = glide;
+  rowsEl.scrollTo({ top: target, behavior: 'smooth' });
+  // Snapping comes back once it has landed. A timer too: scrollend may never come.
+  const done = () => {
+    rowsEl.removeEventListener('scrollend', done);
+    if (landing === glide) snapBack(rowsEl);
+  };
+  rowsEl.addEventListener('scrollend', done);
+  wheelTimer = window.setTimeout(done, WHEEL_LAND_MS);
+}
+
 function onListWheel(event) {
   if (!list?.isConnected || list.hidden || document.body.dataset.workView !== 'list') return;
   const rowsEl = scrollBox();
   if (!rowsEl || !(event.target instanceof Node) || !list.contains(event.target) || rowsEl.contains(event.target)) return;
   if (event.target instanceof Element && event.target.closest('.work-list__filters')) return;
   const line = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? rowsEl.clientHeight : 1;
+  wheelBox = rowsEl;
+  landing = null;
+  rowsEl.style.scrollSnapType = 'none';
   rowsEl.scrollTop += event.deltaY * line;
+  window.clearTimeout(wheelTimer);
+  wheelTimer = window.setTimeout(() => landWheel(rowsEl), WHEEL_PAUSE_MS);
 }
 
 function applyFilter(value) {
@@ -527,6 +608,12 @@ function switchView(view) {
 
 export function setUpWork() {
   switching = null;
+  cancelPick();
+  touching = false;
+  window.clearTimeout(wheelTimer);
+  wheelTimer = 0;
+  wheelBox = null;
+  landing = null;
   currentRow = null;
   stillHref = '';
   cancelAnimationFrame(currentFrame);
@@ -595,7 +682,15 @@ document.addEventListener('click', (event) => {
    scrolls it up to the line first (it becomes current and the still shows it); tapping the
    current row opens the project. Window capture runs before the page router's own click. */
 
-let pickTimer = 0;
+// A tapped row on its way to the line: where it lands, and the check that it did.
+let pick = null;
+
+/** The visitor scrolled on their own: a tapped row no longer pulls the list back to it. */
+function cancelPick() {
+  if (!pick) return;
+  window.clearTimeout(pick.timer);
+  pick = null;
+}
 
 window.addEventListener(
   'click',
@@ -612,12 +707,18 @@ window.addEventListener(
     // The line sits at the top of the rows (followCurrentRow), so the row's own place is the target.
     const top = row.parentElement.offsetTop - first.offsetTop;
     rowsEl.scrollTo({ top, behavior: reducedMotion.matches ? 'auto' : 'smooth' });
-    // A snapping list can drop a smooth scroll: land it once it should have arrived.
-    window.clearTimeout(pickTimer);
-    pickTimer = window.setTimeout(() => {
-      if (rowsEl.isConnected && Math.abs(rowsEl.scrollTop - top) > 1) rowsEl.scrollTo({ top, behavior: 'auto' });
+    // A snapping list can drop a smooth scroll: land it once it should have arrived. Not if
+    // the visitor scrolled meanwhile (cancelPick): the list used to jump back to this row
+    // after they had moved on.
+    cancelPick();
+    const landing = { top, timer: 0 };
+    landing.timer = window.setTimeout(() => {
+      if (pick !== landing) return;
+      pick = null;
+      if (rowsEl.isConnected && Math.abs(rowsEl.scrollTop - landing.top) > 1) rowsEl.scrollTo({ top: landing.top, behavior: 'auto' });
       followCurrentRow();
     }, 700);
+    pick = landing;
   },
   true,
 );
@@ -720,6 +821,29 @@ window.addEventListener('resize', () => {
     if (list?.isConnected && !list.hidden) fillLoop({ keepPlace: true });
   }, 150);
 });
+// The visitor's own hand on the rows: a finger, a wheel, a press (the scrollbar) or a key.
+function onListInput(event) {
+  if (!list?.isConnected || !(event.target instanceof Node) || !scrollBox()?.contains(event.target)) return;
+  cancelPick();
+  // Scrolling over the rows themselves again: the browser's own snapping takes over.
+  if (wheelBox) snapBack(wheelBox);
+  if (event.type === 'touchstart') touching = true;
+}
+
+function onListTouchEnd() {
+  if (!touching) return;
+  touching = false;
+  // The scroll may have stopped while the finger rested: catch up now, or after its fling.
+  window.clearTimeout(loopTimer);
+  loopTimer = window.setTimeout(recentre, LOOP_PAUSE_MS);
+}
+
+['touchstart', 'wheel', 'pointerdown', 'keydown'].forEach((type) => {
+  document.addEventListener(type, onListInput, { capture: true, passive: true });
+});
+document.addEventListener('touchend', onListTouchEnd, { capture: true, passive: true });
+document.addEventListener('touchcancel', onListTouchEnd, { capture: true, passive: true });
+
 // Scroll does not bubble, so the rows' own scrolling is caught on the way down.
 document.addEventListener('scroll', onListScroll, { capture: true, passive: true });
 document.addEventListener('scrollend', onListScrollEnd, { capture: true, passive: true });

@@ -81,6 +81,14 @@ body:has([data-reel]:not([hidden])) {
   transition-duration: 0.18s;
 }
 
+/* Behaviour: while the menu is open (and the footer up with it) the brand and title fade
+   away, as they do while the stack moves, so they never sit over the footer or the menu.
+   They come back as it folds. */
+body:has(.site-header[data-open]:not([data-closing])) :is(.project-reel__brand, .project-reel__title) {
+  opacity: 0;
+  transition-duration: 0.18s;
+}
+
 .project-reel__stack {
   position: relative;
   width: 100%;

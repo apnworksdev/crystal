@@ -86,10 +86,11 @@ function syncCurrentSection(header, currentHref, { foldProject = false } = {}) {
 
   navLinks(header).forEach(clearLinkMotion);
 
-  if (active) {
-    if (foldProject) closeHeaderProject(header);
-    else setHeaderProject(null);
-  }
+  // Opening, the title folds away so the menu never sits over it: a section's own name, or on
+  // Home the highlighted project's (no section is current there), which comes back when the
+  // menu closes (unfoldHeaderProject).
+  if (foldProject) closeHeaderProject(header, { comeBack: !active });
+  else if (active) setHeaderProject(null);
 }
 
 function measureBubbles(header) {
@@ -196,6 +197,7 @@ function applyNav(open, moveFocus, currentHref, { fromAbout = false } = {}) {
   syncCurrentSection(header, currentHref, { foldProject: open });
 
   if (open) {
+    window.clearTimeout(unfoldTimer);
     // On a phone the menu column would cover the news, so opening it closes the news.
     if (phone.matches) dismissNews();
     // Idle close starts once the menu has settled (transitionend), not mid-open.
@@ -248,6 +250,8 @@ function applyNav(open, moveFocus, currentHref, { fromAbout = false } = {}) {
   toggle.removeAttribute('inert');
   setLinksInert(header, true);
   if (moveFocus) toggle.focus();
+  // A plain close (not a menu link leaving the page) brings back a title it folded away.
+  if (currentHref === undefined) unfoldHeaderProject(header);
   clearMenuIdle();
   document.dispatchEvent(new CustomEvent('crystal:menu-motion'));
   // A menu link leaves the page with the footer still up, so only a plain close lowers it.
@@ -797,6 +801,16 @@ export function showHeaderProjectAtOnce(title) {
   projectAtOnce = title;
 }
 
+/** Marks a name too long for the room it has (header.css caps the width), so it ends in "…"
+    instead of being cut at both ends. Called with the bubble at max-content. */
+function markTruncated(link) {
+  const capped = link.getBoundingClientRect().width;
+  link.style.maxWidth = 'none';
+  const natural = link.getBoundingClientRect().width;
+  link.style.maxWidth = '';
+  link.toggleAttribute('data-truncated', natural > capped + 0.5);
+}
+
 function paintHeaderProject(link, title, href) {
   if (projectAtOnce && projectAtOnce === title) {
     projectAtOnce = '';
@@ -806,6 +820,7 @@ function paintHeaderProject(link, title, href) {
     link.textContent = title;
     link.style.color = '';
     link.style.width = 'max-content';
+    markTruncated(link);
     link.style.width = `${link.getBoundingClientRect().width}px`;
     link.offsetWidth;
     link.style.transition = '';
@@ -821,6 +836,7 @@ function paintHeaderProject(link, title, href) {
   link.href = href;
   link.textContent = title;
   link.style.width = 'max-content';
+  markTruncated(link);
   const toWidth = link.getBoundingClientRect().width;
   link.style.width = `${fromWidth}px`;
   link.offsetWidth;
@@ -855,6 +871,7 @@ function refitHeaderProject() {
   const previous = link.style.width;
   link.style.transition = 'none';
   link.style.width = 'max-content';
+  markTruncated(link);
   const needed = link.getBoundingClientRect().width;
   link.style.width = previous;
   link.offsetWidth;
@@ -871,13 +888,19 @@ if (document.fonts) {
 // Counts every change of the project name, so a delayed step meant for an older one
 // (closeHeaderProject) never clears a newer one.
 let projectTurn = 0;
+// The title the menu folded away on Home, to bring back when it closes on the same page.
+let foldedProject = null;
+let unfoldTimer = 0;
 
 export function setHeaderProject(project) {
   const link = document.querySelector('[data-header-project]');
   if (!link) return;
 
   window.clearTimeout(titleTimer);
+  window.clearTimeout(unfoldTimer);
   projectTurn += 1;
+  // A new name (or none) replaces one the menu folded away.
+  foldedProject = null;
 
   const nextHref = project?.href || (project?.slug ? `/projects/${project.slug}` : '');
   if (!project?.title || !nextHref) {
@@ -1022,10 +1045,34 @@ function swapClosedSection(header, from, to, generation) {
   });
 }
 
-/** Shrinks the centered project title. The next page opens its own. */
-function closeHeaderProject(header) {
+/** The menu closed where it had folded the title away (Home): it grows back once the menu
+ *  has folded, so the two never overlap. Opening the menu again meanwhile keeps it away. */
+function unfoldHeaderProject(header) {
+  window.clearTimeout(unfoldTimer);
+  if (!foldedProject) return;
+  const show = () => {
+    const folded = foldedProject;
+    foldedProject = null;
+    const link = document.querySelector('[data-header-project]');
+    if (navOpen || !folded || !link || folded.path !== location.pathname) return;
+    window.clearTimeout(titleTimer);
+    projectTurn += 1;
+    // From wherever the fold had got to: the bubble widens again from there, or from nothing.
+    link.getAnimations().forEach((animation) => animation.cancel());
+    paintHeaderProject(link, folded.title, folded.href);
+  };
+  if (reducedMotion.matches) show();
+  else unfoldTimer = window.setTimeout(show, menuCloseMs(header));
+}
+
+/** Shrinks the centered project title. The next page opens its own. With `comeBack`, the
+ *  title is kept so a plain menu close can bring it back (unfoldHeaderProject). */
+function closeHeaderProject(header, { comeBack = false } = {}) {
   const link = header.querySelector('[data-header-project]');
   if (!link || link.hidden) return Promise.resolve();
+  foldedProject = comeBack && link.textContent
+    ? { title: link.textContent, href: link.getAttribute('href') || '', path: location.pathname }
+    : null;
   const turn = projectTurn;
 
   const from = Math.ceil(link.getBoundingClientRect().width);
@@ -1271,6 +1318,9 @@ export function setUpHeader() {
   // A section change leaves the previous page's raise mid-flight; start clean.
   clearFooterReveal();
   leftFromAbout = false;
+  // A title folded by the menu belonged to the page that was left.
+  foldedProject = null;
+  window.clearTimeout(unfoldTimer);
 
   syncCurrentSection(header);
   updateFooterPush();
@@ -1582,7 +1632,11 @@ function updateFooterPush() {
 
 window.addEventListener('scroll', updateFooterPush, { passive: true });
 
-window.addEventListener('resize', updateFooterPush);
+window.addEventListener('resize', () => {
+  updateFooterPush();
+  // The room for the name follows the screen's width (header.css): it may fit now, or not.
+  refitHeaderProject();
+});
 
 document.addEventListener('transitionend', (event) => {
   if (event.propertyName !== '--bubble') return;

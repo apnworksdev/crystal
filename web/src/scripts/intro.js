@@ -205,7 +205,7 @@ async function sequence() {
   // On a project the header is already the player, so the nav stays hidden.
   if (!onProjectPage()) {
     document.documentElement.classList.add('intro-header');
-    await fade('.site-header__context, .site-header__toggle', HEADER_MS, 'linear');
+    await fade('.site-header__context, .site-header__nav, .site-header__columns, .site-header__toggle', HEADER_MS, 'linear');
     await wait(HEADER_HOLD_MS);
   }
 
