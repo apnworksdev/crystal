@@ -2,6 +2,8 @@
   --red: #FF0338;
   --white: #F7F7F7;
   --black: #201212;
+  /* Behind a project's picture once it shows. --black stays the cover's colour. */
+  --pure-black: #000;
 
   --background-color: var(--white);
   --foreground-color: var(--red);
@@ -38,11 +40,6 @@
   --inline-gap: 7px;
   --small-gap: 1px;
   --big-gap: 50px;
-
-  /* The project player's picture: never wider than this, with the margin around it and room
-     for the bar under it (project.css). cover.js reads it too, so the open and close motion
-     lands on the same box. Added by Claude. */
-  --stage-max-width: 1280px;
 
   --transition-duration: 0.25s;
   --transition-timing-function: ease;

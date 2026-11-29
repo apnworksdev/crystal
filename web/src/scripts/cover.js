@@ -94,9 +94,8 @@ function stageRect() {
     return Number.isFinite(value) ? value : fallback;
   };
   return stageBox(window.innerWidth, window.innerHeight, {
-    margin: px('--margin', 20),
+    margin: 0,
     bar: px('--height-bubble', 24),
-    maxWidth: px('--stage-max-width', Infinity),
   });
 }
 

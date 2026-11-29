@@ -86,6 +86,15 @@
   display: none;
 }
 
+/* Home on desktop: the picked project's name may use the rest of the row, so it only ends
+   in "…" when it really runs out of screen. 8rem covers the logo; the bubble is the +.
+   Added by Claude at the owner's request. */
+@media not ((max-width: 48rem) or ((max-height: 30rem) and (pointer: coarse))) {
+  body:has([data-roulette]) .site-header__project {
+    max-width: calc(100vw - var(--margin) * 2 - 8rem - var(--height-bubble) - var(--small-gap) * 2);
+  }
+}
+
 /* Behaviour: a name longer than the room it has (header.js marks it) ends in "…" instead
    of being cut at both ends. A flex box draws no ellipsis, so this one is a block, its text
    on the same line as before. Names that fit are untouched. */

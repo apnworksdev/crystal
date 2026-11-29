@@ -9,28 +9,34 @@
   position: fixed;
   inset: 0;
   z-index: 1;
+  /* Pure black behind the picture. The cover (--black) fades away over it when a project
+     opens, and closing fades back to --black so the next page's cover follows on without a
+     jump (project.js sets data-leaving). Added by Claude at the owner's request. */
+  background: var(--pure-black);
+  transition: background-color 160ms ease-in;
+}
+
+.project[data-leaving] .project__media {
   background: var(--black);
 }
 
-/* The picture's box: the margin around it, never wider than --stage-max-width, and clear of
-   the bar at the bottom. Without it a video ran edge to edge, under the bar, on every screen.
+/* The picture's box: the whole screen above the bar, with no margin and no width cap. The
+   picture is never cropped (contain), so it fills the full width or the full height.
    lib/fit.js stageBox is the same box for the open and close motion (cover.js). Added by
-   Claude: change the variable in variables.css to resize it. */
+   Claude. */
 .project__poster,
 .project__frame {
-  /* The sides, and what the bar takes at the bottom: itself, flush with its safe area, then
-     the margin. A video or an image does not stretch between left and right, so the width
-     and height are set too. */
-  --stage-side: max(var(--margin), (100% - var(--stage-max-width)) / 2);
-  --stage-bottom: calc(var(--player-lift, 0px) + var(--height-bubble) + var(--player-safe, 0px) + var(--margin));
+  /* What the bar takes at the bottom: itself, flush with its safe area. A video or an image
+     does not stretch between left and right, so the width and height are set too. */
+  --stage-bottom: calc(var(--player-lift, 0px) + var(--height-bubble) + var(--player-safe, 0px));
   position: absolute;
-  top: var(--margin);
-  left: var(--stage-side);
-  width: calc(100% - var(--stage-side) * 2);
-  height: calc(100% - var(--margin) - var(--stage-bottom));
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: calc(100% - var(--stage-bottom));
   border: 0;
   object-fit: contain;
-  background: var(--black);
+  background: var(--pure-black);
 }
 
 /* Video stays invisible until playback starts, so the cover lands on black. */

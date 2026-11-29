@@ -827,6 +827,8 @@ export function setUpProject() {
       // A second tap while leaving would start a second page change, to /work.
       if (leaving) return;
       leaving = true;
+      // project.css fades the black behind the picture back to the cover's colour.
+      project.setAttribute('data-leaving', '');
       const parts = location.pathname.split('/').filter(Boolean);
       const slug = parts[0] === 'projects' ? decodeURIComponent(parts[1] || '') : '';
       const routed = Boolean(document.querySelector('[name="astro-view-transitions-enabled"]'));
