@@ -28,8 +28,10 @@ export default defineConfig({
   integrations: isPreview ? [previewRoutes] : [],
   // Set this to your real domain once you have one (used for canonical URLs).
   // site: 'https://example.com',
-  // Preview pages must always be fresh, so they are never fetched ahead of time.
-  prefetch: isPreview ? false : { prefetchAll: true, defaultStrategy: 'hover' },
+  // Preview pages must always be fresh, so no link is fetched ahead of time there. Prefetch
+  // stays enabled (prefetchAll off) only because project.js imports astro:prefetch, and Astro
+  // refuses to build that import when prefetch is false. Its call is skipped in preview.
+  prefetch: isPreview ? { prefetchAll: false } : { prefetchAll: true, defaultStrategy: 'hover' },
   env: {
     schema: {
       SITE_MODE: envField.string({ context: 'server', access: 'public', default: 'public' }),
