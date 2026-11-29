@@ -4,7 +4,7 @@ Do these in order. Part 1 is enough to work locally. Parts 2 and 3 can wait unti
 
 ## Where each setting goes
 
-| Setting | `web/.env` | `studio/.env` | `studio/.env.production` | Netlify, all contexts | Netlify, `preview` branch only |
+| Setting | `web/.env` | `studio/.env` | `studio/.env.production` | Netlify, all contexts | Netlify, `main` branch only |
 |---|---|---|---|---|---|
 | `SANITY_PROJECT_ID` | ✓ | | | ✓ | |
 | `SANITY_DATASET` | ✓ | | | ✓ | |
@@ -18,7 +18,7 @@ Do these in order. Part 1 is enough to work locally. Parts 2 and 3 can wait unti
 - **`studio/.env.production`:** used when you deploy the Studio. It replaces the local preview address with the Netlify one,
   and it's committed because it holds no secrets.
 - **Netlify:** set in the Netlify UI, never in `web/netlify.toml`, because that file is committed.
-- **`SITE_MODE`:** already set for the `preview` branch in `web/netlify.toml`. Don't add it anywhere else.
+- **`SITE_MODE`:** already set for the `main` branch in `web/netlify.toml`. Don't add it anywhere else.
 
 `SANITY_READ_TOKEN` can read unpublished drafts. Keep it out of the production context and out of any
 `SANITY_STUDIO_` or `PUBLIC_` variable, because those end up in browser code.
@@ -147,38 +147,32 @@ Don't add a webhook that fires on every publish, because it would deploy on each
 
 ## Part 3: Deploy the preview to Netlify
 
-### 1. Create the branch
+The draft preview is the **`main`** branch deploy. Every push to `main` updates it, so the preview
+always runs the latest code, and `production` stays the live site.
 
-```bash
-git switch -c preview
-```
-
-```bash
-git push -u origin preview
-```
-
-### 2. Turn on its branch deploy
+### 1. Turn on the `main` branch deploy
 
 In Netlify, go to **Project configuration → Build & deploy → Continuous deployment → Branches and deploy contexts**.
-Set **Branch deploys** to **Let me add individual branches** and add `preview`.
+Set **Branch deploys** to **Let me add individual branches** (or **All**) and add `main`.
 
-Its address is `https://preview--your-site.netlify.app`.
+Its address is `https://main--your-site.netlify.app`. `web/netlify.toml` already sets `SITE_MODE=preview`
+for this branch.
 
-### 3. Add the preview-only settings
+### 2. Add the preview-only settings
 
-In **Project configuration → Environment variables**, add these with values for the `preview` branch only.
+In **Project configuration → Environment variables**, add these with values for the `main` branch only.
 If your plan doesn't offer branch-specific values, use the **Branch deploys** context.
 
 - `SANITY_READ_TOKEN`: the Viewer token. Mark it as secret, and keep the **Functions** scope on, because the preview reads it while serving pages.
-- `SANITY_STUDIO_URL`: the deployed Studio's address. You'll get it in step 5, so use `http://localhost:3333` until then and update it after.
+- `SANITY_STUDIO_URL`: the deployed Studio's address. You'll get it in step 4, so use `http://localhost:3333` until then and update it after.
 
-Redeploy the `preview` branch after changing these.
+Redeploy the `main` branch after changing these.
 
-### 4. Allow the preview address
+### 3. Allow the preview address
 
-In Sanity, under **API → CORS origins**, add `https://preview--your-site.netlify.app` with **Allow credentials** on.
+In Sanity, under **API → CORS origins**, add `https://main--your-site.netlify.app` with **Allow credentials** on.
 
-### 5. Deploy the Studio
+### 4. Deploy the Studio
 
 Put the preview address in `studio/.env.production` as `SANITY_STUDIO_PREVIEW_URL`, then:
 
@@ -187,11 +181,12 @@ npm --prefix studio run deploy
 ```
 
 It asks for a hostname the first time and gives you a `*.sanity.studio` address. Set that as
-`SANITY_STUDIO_URL` in Netlify, as in step 3.
+`SANITY_STUDIO_URL` in Netlify, as in step 2, and add it to Sanity's CORS origins with
+**Allow credentials** on.
 
 ### Keeping the preview up to date
 
-Content updates appear on their own. When the site's code changes, merge `main` into `preview` and push.
+Content updates appear on their own, and code updates with every push to `main`.
 Branch deploys don't use production credits, but the preview's server rendering uses a little each time
 someone views it.
 

@@ -5,7 +5,7 @@ Portfolio site built with Astro and Sanity in plain JavaScript, hosted on Netlif
 | Environment | What it shows | How it updates | Rendering |
 |---|---|---|---|
 | **Production** | Published content | "Put changes live", or a push to the `production` branch | Static |
-| **Preview** | Drafts and published content | On every edit | Server, Studio sign-in required |
+| **Preview** (`main` branch deploy) | Drafts and published content | On every edit, and on every push to `main` | Server, Studio sign-in required |
 | **Test** (optional) | Any dataset you choose | Pushing to a branch | Static |
 
 ## Editing workflow
@@ -55,7 +55,7 @@ deploying production and the preview to Netlify.
 
 ## Add a test environment
 
-Any other branch gets a free static branch deploy, which is enough to test code. To test risky content
+Any branch other than `main` and `production` gets a free static branch deploy, which is enough to test code. To test risky content
 model changes, create a `staging` dataset and set `SANITY_DATASET=staging` for that branch in Netlify.
 The dataset doesn't stay in sync with `production` on its own.
 
