@@ -14,6 +14,8 @@ const cards = projects.map((project) => ({
   brand: stegaClean(project.brand) ?? '',
   // The short title keeps every card at one size. The full title stays in the project details.
   title: stegaClean(project.displayTitle ?? project.title) ?? '',
+  // Crystal's part, on the line under the title ("Custom Music").
+  contribution: stegaClean(project.contribution) ?? '',
   still: stillFor(project.thumbnail),
 }));
 const first = cards[0];
@@ -41,6 +43,7 @@ const ratio = (image) => (image?.width > 0 && image?.height > 0 ? (image.width /
               data-reel-card
               data-brand={card.brand}
               data-title={card.title}
+              data-contribution={card.contribution}
               data-slug={card.slug}
               data-ratio={ratio(card.still)}
               style={ratio(card.still) ? `--ratio: ${ratio(card.still)}` : undefined}
@@ -61,8 +64,11 @@ const ratio = (image) => (image?.width > 0 && image?.height > 0 ? (image.width /
             </a>
           ))}
         </div>
-        <h2 class="project-reel__title" data-reel-title>
-          {first.title}
+        <h2 class="project-reel__title" data-reel-title data-contribution={first.contribution}>
+          <span class="project-reel__name" data-reel-name>{first.title}</span>
+          <span class="project-reel__contribution" data-reel-contribution hidden={!first.contribution}>
+            {first.contribution}
+          </span>
         </h2>
       </div>
     </section>

@@ -15,24 +15,44 @@ let drag = null;
 let swallowClick = false;
 
 const header = () => document.querySelector('.site-header');
-const ownScroll = () => document.body.dataset.page === 'archive';
+// Archive scrolls its own rows; the project player's header must never move (it holds the phone
+// title tab, see AGENTS.md).
+const headerStaysPut = () => ['archive', 'project'].includes(document.body.dataset.page);
 
 /** The header's left edge at rest: the page margin. Its right limit mirrors it. */
 const restLeft = (el) => el.getBoundingClientRect().left + shift;
 
-/** How far the header's furthest piece runs past the right margin, at rest. */
+/** Whether a box with this computed `style` clips what runs past its sides (it scrolls or crops). */
+const clipsSideways = (style) => style.overflowX !== 'visible';
+
+/**
+ * How far the header's furthest piece runs past the right margin, at rest. A box that clips
+ * sideways (the Team strip on a phone, a cropped title) counts with its own edge only: what
+ * scrolls or is cut off inside it is not the header running past the screen.
+ */
 function overflow(el) {
   const limit = window.innerWidth - restLeft(el);
   let right = 0;
-  for (const node of el.querySelectorAll('*')) {
-    if (!(node instanceof HTMLElement) || node.closest('[hidden]')) continue;
-    const box = node.getBoundingClientRect();
-    if (!box.width || !box.height) continue;
-    const style = getComputedStyle(node);
-    if (style.visibility === 'hidden' || style.display === 'none') continue;
-    right = Math.max(right, box.right + shift);
-  }
+  const visit = (parent) => {
+    for (const node of parent.children) {
+      if (!(node instanceof HTMLElement) || node.hidden) continue;
+      const style = getComputedStyle(node);
+      if (style.display === 'none') continue;
+      const box = node.getBoundingClientRect();
+      if (box.width && box.height && style.visibility !== 'hidden') right = Math.max(right, box.right + shift);
+      if (!clipsSideways(style)) visit(node);
+    }
+  };
+  visit(el);
   return Math.max(0, right - limit);
+}
+
+/** A gesture inside something that scrolls sideways itself (the Team strip) is its own. */
+function scrollsSideways(target, el) {
+  for (let node = target instanceof Element ? target : null; node && node !== el; node = node.parentElement) {
+    if (node.scrollWidth > node.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(node).overflowX)) return true;
+  }
+  return false;
 }
 
 function apply(el, next) {
@@ -55,7 +75,7 @@ function reset() {
 
 function onWheel(event) {
   const el = header();
-  if (!el || ownScroll() || !el.contains(event.target)) return;
+  if (!el || headerStaysPut() || !el.contains(event.target) || scrollsSideways(event.target, el)) return;
   const dx = event.deltaX || (event.shiftKey ? event.deltaY : 0);
   if (!dx || Math.abs(dx) < Math.abs(event.shiftKey ? 0 : event.deltaY)) return;
   const before = shift;
@@ -65,7 +85,8 @@ function onWheel(event) {
 
 function onPointerDown(event) {
   const el = header();
-  if (event.pointerType !== 'touch' || !el || ownScroll() || !el.contains(event.target)) return;
+  if (event.pointerType !== 'touch' || !el || headerStaysPut() || !el.contains(event.target)) return;
+  if (scrollsSideways(event.target, el)) return;
   if (!overflow(el)) return;
   drag = { x: event.clientX, y: event.clientY, from: shift, moving: false, id: event.pointerId };
 }
@@ -98,7 +119,7 @@ function onClick(event) {
 /** Tabbing to a link past the edge brings it into view. */
 function onFocusIn(event) {
   const el = header();
-  if (!el || ownScroll() || !(event.target instanceof Element) || !el.contains(event.target)) return;
+  if (!el || headerStaysPut() || !(event.target instanceof Element) || !el.contains(event.target)) return;
   const box = event.target.getBoundingClientRect();
   const margin = restLeft(el);
   const edge = window.innerWidth - margin;

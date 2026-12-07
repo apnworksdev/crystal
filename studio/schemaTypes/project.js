@@ -1,13 +1,16 @@
 import { DocumentVideoIcon } from '@sanity/icons/DocumentVideo';
 import { defineField, defineType } from 'sanity';
 
+// The Work filters, in their order on the site. Values never change once used (projects keep
+// them); web/src/lib/format.js has the same list.
 export const PROJECT_CATEGORIES = [
-  { title: 'Trailer', value: 'trailer' },
-  { title: 'Sound design', value: 'sound-design' },
+  { title: 'Trailers', value: 'trailer' },
+  { title: 'Advertising', value: 'advertisement' },
+  { title: 'Gaming', value: 'games' },
   { title: 'Music', value: 'music' },
+  { title: 'Music Supervision', value: 'music-supervision' },
+  { title: 'Sound Design', value: 'sound-design' },
   { title: 'Mix', value: 'mix' },
-  { title: 'Games', value: 'games' },
-  { title: 'Advertisement', value: 'advertisement' },
 ];
 
 export const project = defineType({
@@ -28,6 +31,13 @@ export const project = defineType({
       type: 'string',
       description:
         'Shown on the Work stack cards, at one size. Keep it short, such as "Project Hail Mary"; the full title stays in the project details. Leave empty to use the title.',
+    }),
+    defineField({
+      name: 'contribution',
+      title: "Crystal's contribution",
+      type: 'string',
+      description:
+        'The second line under the title, such as "Custom Music". The format ("Official Trailer") and the client or agency go in the description.',
     }),
     defineField({
       name: 'slug',
@@ -53,6 +63,7 @@ export const project = defineType({
     }),
     defineField({
       name: 'brand',
+      title: 'Client',
       type: 'string',
     }),
     defineField({

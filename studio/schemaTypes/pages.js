@@ -131,11 +131,40 @@ export const siteSettings = defineType({
               fields: [
                 defineField({ name: 'title', type: 'string', validation: (rule) => rule.required() }),
                 defineField({
-                  name: 'images',
+                  name: 'body',
                   type: 'array',
-                  description: 'First picture sets the window size. Scroll the pictures inside the item.',
+                  description:
+                    'Pictures and text, in the order they scroll. The first picture sets the window size (an item that starts with text gets a portrait window).',
+                  of: [
+                    imageField({ name: 'image', title: 'Picture' }),
+                    defineArrayMember({
+                      type: 'object',
+                      name: 'newsText',
+                      title: 'Text',
+                      fields: [defineField({ name: 'text', type: 'richText', validation: (rule) => rule.required() })],
+                      preview: {
+                        select: { text: 'text' },
+                        prepare: ({ text }) => ({
+                          title: (text ?? []).flatMap((block) => block.children ?? []).map((child) => child.text).join('') || 'Text',
+                          subtitle: 'Text',
+                        }),
+                      },
+                    }),
+                  ],
+                  validation: (rule) =>
+                    rule.custom((value, { parent }) =>
+                      value?.length || parent?.images?.length ? true : 'Add a picture or some text.',
+                    ),
+                }),
+                // Before Body, items only had pictures. Shown only while an item still has them,
+                // until they are moved into Body; the site shows them meanwhile.
+                defineField({
+                  name: 'images',
+                  title: 'Old pictures',
+                  type: 'array',
+                  description: 'From before Body. Move these into Body, then remove them here.',
                   of: [imageField({ name: 'image' })],
-                  validation: (rule) => rule.min(1).required(),
+                  hidden: ({ value }) => !value?.length,
                 }),
                 defineField({
                   name: 'link',
@@ -144,7 +173,7 @@ export const siteSettings = defineType({
                   validation: (rule) => rule.uri({ scheme: ['http', 'https'], allowRelative: true }),
                 }),
               ],
-              preview: { select: { title: 'title', media: 'images.0' } },
+              preview: { select: { title: 'title', media: 'body.0', oldMedia: 'images.0' }, prepare: ({ title, media, oldMedia }) => ({ title, media: media?.asset ? media : oldMedia }) },
             }),
           ],
         }),

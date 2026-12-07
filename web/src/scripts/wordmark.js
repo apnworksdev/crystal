@@ -15,6 +15,7 @@ import {
   DISPLAY_SMOOTH_RATE,
   FORCE_COMPRESSED_FLEX,
   MIC_GAIN,
+  VIDEO_MOTION_SCALE,
   WORD,
   audioLevel,
   conserveTotalWidth,
@@ -22,6 +23,7 @@ import {
   layout,
   letterPath,
   presenceEase,
+  scaleFromRest,
   updateBands,
   waveFlex,
 } from '../lib/wordmark.js';
@@ -87,6 +89,9 @@ export function createMotion() {
   const display = new Array(WORD.length).fill(FORCE_COMPRESSED_FLEX);
   const bands = createBands();
   let motion = 0;
+  // A video's sound moves the letters VIDEO_MOTION_SCALE of the way (the client's test). Kept
+  // while they settle back to rest, so leaving a video mid-play doesn't jump to full size.
+  let videoScale = 1;
 
   return {
     /**
@@ -111,7 +116,11 @@ export function createMotion() {
         display[i] += (target - display[i]) * DISPLAY_SMOOTH_RATE;
       }
       const kept = conserveTotalWidth(display.slice());
-      const flexes = display.map((d, i) => d + (kept[i] - d) * motion);
+      const moved = display.map((d, i) => d + (kept[i] - d) * motion);
+      // A video's sound only (not the mic, not the wave): calmer, as the client asked.
+      if (mode === 'audio') videoScale = VIDEO_MOTION_SCALE;
+      else if (mode !== 'rest') videoScale = 1;
+      const flexes = videoScale === 1 ? moved : scaleFromRest(moved, videoScale);
       const still = mode === 'rest' && motion === 0 && display.every((d) => Math.abs(d - C) < 0.001);
       if (still) display.fill(C);
       return { flexes: still ? REST_FLEXES : flexes, still };
@@ -121,6 +130,7 @@ export function createMotion() {
       display.fill(FORCE_COMPRESSED_FLEX);
       smoothed.fill(0);
       motion = 0;
+      videoScale = 1;
       Object.assign(bands, createBands());
     },
   };

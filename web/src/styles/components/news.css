@@ -1,6 +1,6 @@
 /* News: a panel beside the logo, centered on the header row. A head bar with
-   the close button, then the current item's title with the arrows, then its
-   pictures. The window is as wide as an About or Team window (--news-w); the
+   the close button, then the current item's pictures, then its title centred
+   between the arrows (as on the studio's preview). The window is as wide as an About or Team window (--news-w); the
    first picture of the item sets --news-ratio, which sets only the height, up
    to --news-image-h. Scrolling pictures inside the item changes neither. It opens like
    About: it grows sideways out of the header row as a strip (--news-open), so
@@ -47,7 +47,7 @@
 .news-panel[data-news-panel] {
   --news: 0;
   --news-open: 0;
-  --news-settle: 280ms;
+  --news-settle: calc(var(--grow-duration) * var(--ease-landed));
   transition:
     --news var(--grow-duration) var(--ease-out),
     --news-open var(--grow-duration) var(--ease-out);
@@ -65,7 +65,7 @@
   --news-open: 0;
   transition-duration: var(--fold-duration), var(--fold-duration);
   transition-timing-function: var(--ease-fold), var(--ease-fold);
-  transition-delay: 0s, calc(var(--fold-duration) * 0.6);
+  transition-delay: 0s, calc(var(--fold-duration) * var(--ease-landed));
 }
 
 .site-header[data-news] .news-panel[data-news-panel]:not([hidden]) {
@@ -99,7 +99,7 @@
 .site-header[data-news][data-news-closing] .news-panel[data-news-panel]:not([hidden]) {
   transition-duration: var(--fold-duration), var(--fold-duration), var(--fade-duration), var(--grow-duration);
   transition-timing-function: var(--ease-fold), var(--ease-fold), var(--ease-out), var(--ease-out);
-  transition-delay: 0s, calc(var(--fold-duration) * 0.6), 0s, 0s;
+  transition-delay: 0s, calc(var(--fold-duration) * var(--ease-landed)), 0s, 0s;
 }
 
 /* Behaviour: closing with About on desktop, News only folds up and down and keeps its width,
@@ -148,6 +148,14 @@
   padding-inline: var(--inline-gap) 0;
 }
 
+/* Under the pictures, inside the window's inset: the previous arrow far left, the title
+   centred, the next arrow far right (studio's preview: 10px in, 5px under). */
+.news-panel__bar {
+  box-sizing: content-box;
+  gap: 0;
+  padding: 0 var(--gap) calc(var(--gap) / 2);
+}
+
 .news-panel__title {
   font-size: inherit;
   font-weight: inherit;
@@ -163,17 +171,22 @@
 }
 
 .news-panel__close {
-  width: var(--height-bubble);
+  /* As wide as the x it draws (21px), like the studio's controls. */
+  width: 21px;
 }
 
 /* The client's controls: 1px outlines drawn at their own size (21 × 24 for a window's x). */
 .news-panel__close svg {
   width: 21px;
   height: 24px;
+  /* As big as the menu's x (the toggle's scale). */
+  scale: 1.1;
 }
 
 .news-panel__titles {
+  flex: 1 1 auto;
   min-width: 0;
+  text-align: center;
 }
 
 .news-panel__item-title {
@@ -208,13 +221,8 @@
   display: none;
 }
 
-.news-panel__arrows {
-  display: flex;
-  flex: none;
-  padding-right: var(--inline-gap);
-}
-
 .news-panel__arrow {
+  flex: none;
   width: var(--height-bubble);
 }
 
@@ -224,22 +232,22 @@
 }
 
 .news-panel__images {
-  padding: 0 var(--inline-gap) var(--inline-gap);
+  padding: var(--gap) var(--gap) calc(var(--gap) / 2);
 }
 
 /* The frame is the window's width; its height follows the item's first picture
-   (--news-ratio), up to --news-image-h. The pictures scroll inside it. */
+  (--news-ratio), up to --news-image-h. The pictures scroll inside it. */
 .news-panel__image {
   position: relative;
   display: block;
-  height: min(calc((var(--news-full) - var(--inline-gap) * 2) / var(--news-ratio)), var(--news-image-h));
+  height: min(calc((var(--news-full) - var(--gap) * 2) / var(--news-ratio)), var(--news-image-h));
   overflow: hidden;
 }
 
 .news-panel__photos {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: var(--gap);
   height: 100%;
   overflow-x: hidden;
   overflow-y: auto;
@@ -251,12 +259,55 @@
   display: none;
 }
 
+/* An item with more pictures than fit shows a thin white line beside them, as on the
+   studio's preview, so people can see there are more below. Browsers hide or skip styled
+   scrollbars (overlay scrollbars on a Mac), so it is drawn here and news.js sizes it to the
+   part showing and moves it with the scroll. It sits in the window's inset, 5px from the
+   pictures. */
+.news-panel__body {
+  position: relative;
+}
+
+.news-panel__scroll {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  background: var(--background-color);
+  pointer-events: none;
+}
+
+.news-panel__scroll[hidden] {
+  display: none;
+}
+
 /* Each picture keeps its own shape (its width and height attributes reserve the space
    before it loads) and they scroll freely, 1px apart. Only the first one sets the frame. */
 .news-panel__photos img {
   flex: none;
   width: 100%;
   height: auto;
+}
+
+/* A text block in the item's body: plain copy in the same column as the pictures, as About's
+   text. Added by Claude, the minimum to read: restyle freely. */
+.news-panel__text {
+  flex: none;
+  /* A little more room above and below than between its paragraphs (1em, with the 10px gap),
+     so it reads as its own block between the pictures. */
+  padding-block: 0.5em;
+}
+
+.news-panel__text p {
+  margin: 0;
+}
+
+.news-panel__text p + p {
+  margin-top: 1em;
+}
+
+.news-panel__text a {
+  color: inherit;
 }
 
 /* About keeps this same panel beside its windows; no remount, no restyle. */
@@ -287,33 +338,41 @@ body[data-page='archive'] .site-header[data-news]:not([data-about]) .news-panel:
    taller than it. The title and the arrows go under the picture. Where the
    header is docked at the bottom or the top, the panel grows away from that edge. */
 @media (max-width: 48rem), (max-height: 30rem) and (pointer: coarse) {
+
+  /* Phone: the x is as narrow as on desktop, but a tap a little under it still lands on it
+     (the client keeps the larger tap area on mobile). The window clips anything above or to
+     its right, so the extra room is the window's empty inset under the head. */
+  .news-panel__close {
+    position: relative;
+  }
+
+  .news-panel__close::after {
+    content: '';
+    position: absolute;
+    inset: 0 0 -10px;
+  }
   .site-header[data-news] .news-panel:not([hidden]) {
     --news-w: calc(100vw - var(--margin) * 2 - var(--height-bubble) * 2 - var(--small-gap) * 2);
     --news-image-h: min(
-      calc((var(--news-w) - var(--inline-gap) * 2) / var(--news-ratio)),
-      calc(100dvh - var(--margin) * 2 - var(--height-bubble) * 2 - var(--small-gap) * 2 - var(--inline-gap))
+      calc((var(--news-w) - var(--gap) * 2) / var(--news-ratio)),
+      calc(100dvh - var(--margin) * 2 - var(--height-bubble) * 2 - var(--small-gap) * 2 - var(--gap))
     );
     order: 1;
   }
 
   /* Behaviour: docked at an edge, the panel unfolds away from the header row, so it opens
      and closes from that edge rather than from its own middle. */
-  body:is(:has([data-roulette]), :has([data-merch-reel]), [data-page='product'], :not([data-work-view='list']):has([data-reel])) .site-header[data-news] .news-panel:not([hidden]) {
+  body:is(:has([data-roulette]), :has([data-merch-reel]), [data-page='product'], :has([data-reel])) .site-header[data-news] .news-panel:not([hidden]) {
     align-self: flex-end;
     clip-path: inset(calc((1 - var(--news)) * (100% - var(--height-bubble))) 0 0 0);
-  }
-
-  body[data-work-view='list']:has([data-work-list]) .site-header[data-news] .news-panel:not([hidden]) {
-    align-self: flex-start;
-    clip-path: inset(0 0 calc((1 - var(--news)) * (100% - var(--height-bubble))) 0);
   }
 
   /* Archive: the bar fills the header row, so the panel sits over it, beside c and +,
      instead of hanging below it. */
   body[data-page='archive'] .site-header[data-news]:not([data-about]) .news-panel:not([hidden]) {
     --news-image-h: min(
-      calc((var(--news-w) - var(--inline-gap) * 2) / var(--news-ratio)),
-      calc(100dvh - var(--margin) * 2 - var(--height-bubble) * 2 - var(--small-gap) * 2 - var(--inline-gap))
+      calc((var(--news-w) - var(--gap) * 2) / var(--news-ratio)),
+      calc(100dvh - var(--margin) * 2 - var(--height-bubble) * 2 - var(--small-gap) * 2 - var(--gap))
     );
     top: 50%;
     left: calc(var(--height-bubble) * 2 + var(--small-gap) * 2);
@@ -329,29 +388,7 @@ body[data-page='archive'] .site-header[data-news]:not([data-about]) .news-panel:
   }
 
   .news-panel__bar {
-    order: 1;
-    padding-inline: calc(var(--inline-gap) * 2);
-  }
-
-  .news-panel__arrows {
-    display: contents;
-  }
-
-  .news-panel__arrow[data-news-step='-1'] {
-    order: -1;
-  }
-
-  .news-panel__titles {
-    flex: 1 1 auto;
-    text-align: center;
-  }
-
-  .news-panel__item-title {
-    font-size: 12px;
-  }
-
-  .news-panel__images {
-    padding: var(--inline-gap) var(--inline-gap) 0;
+    flex: none;
   }
 
   /* Phone: the pictures are shown whole, at their own shape, one under the other, and the

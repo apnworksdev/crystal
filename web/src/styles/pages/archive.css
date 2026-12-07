@@ -210,11 +210,9 @@ body:has(.site-header:is([data-open], [data-about])) .archive__item {
   }
 }
 
-/* Colour test for the client: Archive in red with white type, to see whether it gives the
-   page its own identity next to Work. The two colour tokens swap on this page only, so the
-   rows, the header bubbles and the footer all follow. Remove this block to go back.
-   Added by Claude. */
+/* Colour test for the client: Archive on Lacquer (--black) with red type. The background
+   token changes on this page only, so the rows, the header bubbles and the footer all
+   follow. Remove this block to go back to white. Added by Claude. */
 :root:has(body[data-page='archive']) {
-  --background-color: var(--red);
-  --foreground-color: var(--white);
+  --background-color: var(--black);
 }

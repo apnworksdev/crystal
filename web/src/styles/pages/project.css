@@ -190,14 +190,128 @@ body[data-page='project'] {
   display: none !important;
 }
 
-/* Phone: the open description takes the whole height of the screen, down to the bar. */
+/* Phone, as in the studio's design: the project's name is a tab on the top edge of the
+   screen, with room for a long title to wrap and a + that opens the details. The bar on the
+   bottom edge keeps the whole wordmark, the effect, play and the seek bar, the time and the
+   x. The details open from the tab across the whole screen, the x where the + was. */
 @media (max-width: 48rem), (max-height: 30rem) and (pointer: coarse) {
+  :root body[data-page='project'] .site-header {
+    --logo-w: calc(82px + var(--inline-gap) * 2);
+    --tab-top: env(safe-area-inset-top, 0px);
+  }
+
+  :root body[data-page='project'] .site-header__logo svg {
+    margin-left: var(--inline-gap);
+    clip-path: inset(0 0 0 0);
+  }
+
+  :root body[data-page='project'] .site-header__name {
+    position: fixed;
+    z-index: 3;
+    top: var(--tab-top);
+    left: var(--margin);
+    width: max-content;
+    max-width: calc(100vw - var(--margin) * 2);
+    height: auto;
+    min-height: var(--height-bubble);
+    padding-bottom: 0;
+    justify-content: flex-start;
+    /* Behaviour: the header is moved with a transform while a project opens or closes, and
+       that would carry the tab with it; it shows once the header has landed (project.js
+       takes the classes off then). */
+    transition: opacity var(--fade-duration) var(--ease-out);
+  }
+
+  :root body[data-page='project'] .site-header:is(.is-arriving, .is-leaving) .site-header__name {
+    opacity: 0;
+    transition: none;
+  }
+
+  :root body[data-page='project'] .site-header__name-head {
+    align-items: flex-start;
+    height: auto;
+    min-height: var(--height-bubble);
+  }
+
+  :root body[data-page='project'] .site-header__name-text:not([hidden]) {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--small-gap);
+    padding-block: calc((var(--height-bubble) - 1em) / 2);
+    overflow: visible;
+    white-space: normal;
+    text-align: left;
+    text-overflow: clip;
+  }
+
+  /* The +, centred on the first line of the title. */
+  :root body[data-page='project'] .site-header__name-plus {
+    display: flex;
+    flex: none;
+    width: var(--height-bubble);
+    height: var(--height-bubble);
+    margin-block: calc((1em - var(--height-bubble)) / 2);
+    margin-right: calc(-1 * var(--inline-gap));
+  }
+
+  :root body[data-page='project'] .site-header__name-plus svg {
+    width: 100%;
+    height: 100%;
+  }
+
+  :root body[data-page='project'] .site-header__name-text[aria-expanded='true'] .site-header__name-plus {
+    display: none;
+  }
+
   :root body[data-page='project'] .site-header__name[data-open] {
-    height: calc(100dvh - var(--margin));
+    top: var(--tab-top);
+    bottom: auto;
+    left: var(--margin);
+    width: calc(100vw - var(--margin) * 2);
+    max-width: none;
+    height: calc(100dvh - var(--tab-top));
+  }
+
+  :root body[data-page='project'] .site-header__name[data-open] .site-header__info {
+    padding-bottom: calc(var(--gap) + var(--player-safe));
+  }
+
+  /* The tab is out of the row, so nothing in the bar makes way for it. */
+  :root body[data-page='project'] .site-header__name[data-open] ~ .site-header__slot {
+    margin-left: 0;
+  }
+
+  /* Play, joined to the seek bar as one block. */
+  :root body[data-page='project'] .site-header__play:not([hidden]) {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: var(--height-bubble);
+    height: calc(var(--height-bubble) + var(--player-safe));
+    padding-bottom: var(--player-safe);
+    margin-right: calc(-1 * var(--small-gap));
+    background: var(--foreground-color);
+    color: var(--background-color);
+  }
+
+  :root body[data-page='project'] .site-header__play svg {
+    width: var(--height-bubble);
+    height: var(--height-bubble);
+  }
+
+  :root body[data-page='project'] .site-header__play svg[hidden] {
+    display: none;
+  }
+
+  /* The phone bar has no long title beside it (the title is the top tab), so the seek bar may
+     shrink to fit a 320px screen. */
+  :root body[data-page='project'] .site-header__seek {
+    min-width: 2rem;
   }
 }
 
-/* The »« fluted glass (fluted-glass.js, via project.js): a canvas over the video, shown once it has drawn.
+/* The »« slice shift (slice-shift.js, via project.js): a canvas over the video, shown once it has drawn.
    Behaviour added by Claude: restyle freely. */
 .project__fx {
   position: absolute;

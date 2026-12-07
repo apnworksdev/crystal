@@ -1,4 +1,4 @@
-// Three quick clicks on the header logo open the hidden mirror page, with a short
+// Three quick clicks (CLICKS) on the header logo open the hidden mirror page, with a short
 // transition (playEnter), straight from whatever page they are on.
 //
 // On the home page the logo does nothing on its own (it would only reload the page),
@@ -13,6 +13,8 @@ import { REST_FLEXES, paintWord } from './wordmark.js';
 
 // The mirror's wordmark canvas is this share of its width tall (mirror.css).
 const WORD_BOX = 0.2;
+// How many quick clicks open the mirror. The client prefers three; set 2 to try a double-click.
+const CLICKS = 3;
 const WINDOW_MS = 700;
 // How long a click on another page waits for the next one before it goes home.
 const DECIDE_MS = 320;
@@ -289,7 +291,7 @@ document.addEventListener(
     const count = countClick();
     window.clearTimeout(goHome);
 
-    if (count >= 3) {
+    if (count >= CLICKS) {
       openMirror();
       return;
     }

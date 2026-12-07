@@ -8,6 +8,8 @@
 // It never shows on a project page, where the header is the player. Its width moves the
 // header, so it announces its motion (crystal:menu-motion) for pages that follow the
 // header, such as the Work list, which is pushed aside like it is by the menu.
+import { placeScrollLine, watchScrollLine } from './scroll-line.js';
+
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 let panel = null;
@@ -54,6 +56,16 @@ function loadAllPictures(target) {
   });
 }
 
+/** The thin white line beside the pictures (scroll-line.js). Desktop scrolls the item's
+    pictures; a phone scrolls the whole pictures column (news.css). */
+function placeNewsLine(target = panel) {
+  const frame = target?.querySelector('.news-panel__image:not([hidden])');
+  const photos = frame?.querySelector('[data-news-photos]');
+  const area = target?.querySelector('.news-panel__images');
+  const scroller = [photos, area].find((element) => element && element.scrollHeight > element.clientHeight + 1);
+  placeScrollLine(target?.querySelector('[data-news-scroll]'), scroller, frame);
+}
+
 /** Shows item `next` in the news panel. */
 function show(target, next) {
   const items = target.querySelectorAll('.news-panel__item-title');
@@ -73,6 +85,7 @@ function show(target, next) {
   const area = target.querySelector('.news-panel__images');
   if (area) area.scrollTop = 0;
   loadAllPictures(target);
+  placeNewsLine(target);
 }
 
 function reveal(animate) {
@@ -238,6 +251,8 @@ export function setUpNews() {
   openedWithAbout = false;
   applyRatio(panel, 0);
   panel.addEventListener('click', onClick);
+  // The scroll line follows a scroll, a picture loading and the panel changing size.
+  watchScrollLine(panel, [...panel.querySelectorAll('.news-panel__body, .news-panel__images')], () => placeNewsLine());
 }
 
 document.addEventListener('keydown', onKeyDown);

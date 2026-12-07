@@ -51,7 +51,7 @@ function cards() {
   return root ? [...root.querySelectorAll('[data-merch-card]')] : [];
 }
 
-/** --grow-duration in milliseconds: the pile eases on the shared expo-out. */
+/** --grow-duration in milliseconds: the pile eases on the site's curve. */
 function motionMs() {
   const ms = root ? parseFloat(getComputedStyle(root).getPropertyValue('--grow-duration')) * 1000 : NaN;
   return Number.isFinite(ms) && ms > 0 ? ms : 500;

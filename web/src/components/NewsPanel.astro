@@ -1,17 +1,24 @@
 ---
 import { stegaClean } from '@sanity/client/stega';
+import { richTextToHtml } from '../lib/format.js';
 import '../styles/components/news.css';
 
-// Opens beside the logo a few seconds after arrival (scripts/news.js). One item shows at a time.
-// Pictures inside an item scroll; arrows change item. The first picture sets the window size.
+// Opens beside the logo a few seconds after arrival (scripts/news.js). One item shows at a time:
+// its body (pictures and text, in the editor's order) straight under the head, then its title
+// between the arrows. The body scrolls inside the item, with a thin white line showing there is
+// more; arrows change item. The first picture sets the window size; an item that starts with
+// text gets a portrait window.
 // The same panel stays open beside About when About opens; it is not remounted.
 const { items = [] } = Astro.props;
 const titleId = 'news-title';
 // Changing the items shows the panel again to people who closed the old ones.
 const key = stegaClean(items.map((item) => item.title).join('|'));
 const several = items.length > 1;
-const first = items[0]?.images?.[0];
-const firstRatio = first?.width && first?.height ? first.width / first.height : 3 / 4;
+const ratioOf = (item) => {
+  const lead = item?.blocks?.[0];
+  return lead?.kind === 'image' && lead.width && lead.height ? lead.width / lead.height : 3 / 4;
+};
+const firstRatio = ratioOf(items[0]);
 ---
 
 <section
@@ -31,7 +38,50 @@ const firstRatio = first?.width && first?.height ? first.width / first.height : 
     </button>
   </div>
   <div class="news-panel__body">
+    <div class="news-panel__images">
+      {
+        items.map((item, index) => {
+          const ratio = ratioOf(item);
+          return (
+            <div
+              class="news-panel__image"
+              data-news-item={index}
+              data-news-ratio={ratio}
+              hidden={index > 0}
+            >
+              <div class="news-panel__photos" data-news-photos>
+                {
+                  item.blocks.map((block, blockIndex) =>
+                    block.kind === 'text' ? (
+                      <div class="news-panel__text rich-text" set:html={richTextToHtml(block.text)} />
+                    ) : (
+                      <img
+                        src={block.src}
+                        srcset={block.srcset}
+                        sizes="(max-width: 48rem) 90vw, 36rem"
+                        width={block.width}
+                        height={block.height}
+                        alt={block.alt ?? ''}
+                        loading={index === 0 && blockIndex === 0 ? 'eager' : 'lazy'}
+                      />
+                    ),
+                  )
+                }
+              </div>
+            </div>
+          );
+        })
+      }
+    </div>
+    {/* Under the picture: the previous arrow far left, the title centred, the next arrow far right. */}
     <div class="news-panel__bar">
+      {
+        several && (
+          <button class="news-panel__arrow" type="button" data-news-step="-1" aria-label="Previous news">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18L8 12L15 6" stroke="currentColor" stroke-width="1" fill="none" /></svg>
+          </button>
+        )
+      }
       <div class="news-panel__titles" aria-live="polite">
         {
           items.map((item, index) => {
@@ -51,48 +101,13 @@ const firstRatio = first?.width && first?.height ? first.width / first.height : 
       </div>
       {
         several && (
-          <div class="news-panel__arrows">
-            <button class="news-panel__arrow" type="button" data-news-step="-1" aria-label="Previous news">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18L8 12L15 6" stroke="currentColor" stroke-width="1" fill="none" /></svg>
-            </button>
-            <button class="news-panel__arrow" type="button" data-news-step="1" aria-label="Next news">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6L16 12L9 18" stroke="currentColor" stroke-width="1" fill="none" /></svg>
-            </button>
-          </div>
+          <button class="news-panel__arrow" type="button" data-news-step="1" aria-label="Next news">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6L16 12L9 18" stroke="currentColor" stroke-width="1" fill="none" /></svg>
+          </button>
         )
       }
     </div>
-    <div class="news-panel__images">
-      {
-        items.map((item, index) => {
-          const lead = item.images[0];
-          const ratio = lead?.width && lead?.height ? lead.width / lead.height : 3 / 4;
-          return (
-            <div
-              class="news-panel__image"
-              data-news-item={index}
-              data-news-ratio={ratio}
-              hidden={index > 0}
-            >
-              <div class="news-panel__photos" data-news-photos>
-                {
-                  item.images.map((picture, pictureIndex) => (
-                    <img
-                      src={picture.src}
-                      srcset={picture.srcset}
-                      sizes="(max-width: 48rem) 90vw, 36rem"
-                      width={picture.width}
-                      height={picture.height}
-                      alt={picture.alt ?? ''}
-                      loading={index === 0 && pictureIndex === 0 ? 'eager' : 'lazy'}
-                    />
-                  ))
-                }
-              </div>
-            </div>
-          );
-        })
-      }
-    </div>
+    {/* The thin white line beside the pictures when there are more below (news.js places it). */}
+    <span class="news-panel__scroll" data-news-scroll aria-hidden="true" hidden></span>
   </div>
 </section>

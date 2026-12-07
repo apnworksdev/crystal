@@ -23,8 +23,8 @@
 .about-panel {
   --about: 0;
   --about-w: 0;
-  /* When the sideways growth has visually landed on the expo-out curve. */
-  --about-settle: 280ms;
+  /* When the sideways growth has visually landed on the site's curve. */
+  --about-settle: calc(var(--grow-duration) * var(--ease-landed));
   transition:
     --about var(--grow-duration) var(--ease-out),
     --about-w var(--grow-duration) var(--ease-out);
@@ -47,16 +47,16 @@
   --about-w: var(--about-w-end, 0);
   transition-duration: var(--fold-duration), var(--fold-duration);
   transition-timing-function: var(--ease-fold), var(--ease-fold);
-  transition-delay: 0s, calc(var(--fold-duration) * 0.6);
+  transition-delay: 0s, calc(var(--fold-duration) * var(--ease-landed));
 }
 
 /* The contents fade in once the windows are unfolding, and out as soon as they close. */
-.about-panel :is(.about-panel__head > *, .about-panel__body > *, .team__list) {
+.about-panel :is(.about-panel__head > *, .about-panel__body > *, .team__list, .team__scroll) {
   opacity: 0;
   transition: opacity var(--fade-duration) var(--ease-out);
 }
 
-.site-header[data-about]:not([data-about-closing]) .about-panel :is(.about-panel__head > *, .about-panel__body > *, .team__list) {
+.site-header[data-about]:not([data-about-closing]) .about-panel :is(.about-panel__head > *, .about-panel__body > *, .team__list, .team__scroll) {
   opacity: 1;
   transition-delay: calc(var(--about-settle) + var(--text-delay));
 }
@@ -219,13 +219,17 @@
 }
 
 .about-panel__close {
-  width: var(--height-bubble);
+  /* As wide as the x it draws (21px), like the studio's controls: a 24px box left more room
+     either side of it than the other controls have. */
+  width: 21px;
   height: var(--height-bubble);
 }
 
 .about-panel__close svg {
   width: 21px;
   height: 24px;
+  /* As big as the menu's x (the toggle's scale). */
+  scale: 1.1;
 }
 
 .about-panel__text {
@@ -278,9 +282,9 @@
 
 .about-panel__team {
   --team-w: var(--about-col);
-  /* Name, the 2px gap, and a 3:4 photo. Two photos share the row, so six
-     and a half members is 3.25 rows, with the three gaps above the cut. */
-  --member: calc((var(--team-w) - var(--margin)) / 2 * 4 / 3 + 2px + var(--font-size-mono) * 1.1);
+  /* A 3:4 photo (the name shows over it). Two photos share the row, so six and a half
+     members is 3.25 rows, with the three gaps above the cut. */
+  --member: calc((var(--team-w) - var(--margin)) / 2 * 4 / 3);
   flex: none;
   width: var(--team-w);
   max-height: min(calc(3.25 * var(--member) + 3 * var(--gap)), calc(100dvh - var(--margin) * 2));
@@ -313,10 +317,12 @@
   line-height: var(--line-height);
 }
 
+/* The name over the portrait, at the body size (16px), as on the studio's preview. */
 .team-member__name {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  font-size: var(--font-size);
+  font-weight: var(--font-weight);
+  line-height: var(--line-height);
+  overflow-wrap: anywhere;
 }
 
 /* 3:4 portrait. Padding-bottom keeps the shape (older browsers lack aspect-ratio). */
@@ -349,7 +355,8 @@
   display: flex;
   flex-direction: column;
   gap: 0.65rem;
-  padding: 0.45rem 0.45rem 0.4rem;
+  padding: var(--gap);
+  text-align: center;
   /* Behaviour: hidden, the card does not scroll, so a swipe over a photo scrolls the
      team list instead of an invisible card. Shown, a long text scrolls inside it, then
      the scroll carries on into the list. (Containing it there stopped the list from
@@ -369,6 +376,35 @@
 
 .team-member__track-label {
   display: block;
+}
+
+/* Centred top to bottom; a text too long for the portrait starts at the top and scrolls,
+   instead of being cut off above (which centring with justify-content would do). */
+.team-member__card > :first-child {
+  margin-top: auto;
+}
+
+.team-member__card > :last-child {
+  margin-bottom: auto;
+}
+
+/* The thin white line beside the team while there are more people below, as beside the
+   News pictures. Drawn here because browsers hide styled scrollbars; scroll-line.js sizes it
+   and moves it with the scroll, 5px from the portraits. */
+/* The panel sets its children's width on a phone (.site-header[data-about] .about-panel > *),
+   so this is more specific. */
+.site-header .about-panel > .team__scroll[data-team-scroll] {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  width: 1px;
+  background: var(--background-color);
+  pointer-events: none;
+}
+
+.site-header .about-panel > .team__scroll[hidden] {
+  display: none;
 }
 
 html:has(.site-header[data-about]) {
@@ -411,6 +447,19 @@ main,
    turns in it; the head bar holds the About and Team tabs and the close. The
    open tab is the outlined one. */
 @media (max-width: 48rem), (max-height: 30rem) and (pointer: coarse) {
+
+  /* Phone: the x is as narrow as on desktop, but a tap a little under it still lands on it
+     (the client keeps the larger tap area on mobile). The window clips anything above or to
+     its right, so the extra room is the window's empty inset under the head. */
+  .about-panel__close {
+    position: relative;
+  }
+
+  .about-panel__close::after {
+    content: '';
+    position: absolute;
+    inset: 0 0 -10px;
+  }
   .site-header[data-about] {
     --about-phone-w: calc(100vw - var(--margin) * 2 - var(--height-bubble) * 2 - var(--small-gap) * 2);
   }
@@ -419,28 +468,20 @@ main,
     order: 0;
   }
 
-  /* Behaviour: where the header is docked at the bottom (Home, the Work stack, Merch,
-     product) or the top (the Work list), c and x stay on that edge and the panel unfolds
+  /* Behaviour: where the header is docked at the bottom (Home, Work, Merch,
+     product), c and x stay on that edge and the panel unfolds
      away from it, instead of the header jumping to the middle. Same page lists as header.css.
      At the bottom it is held by its bottom edge: with top: var(--margin), the docked header's
      top transition ran from there on closing, so it flew up and slid back down. top: auto
      can't be animated, so closing leaves it in place. */
-  body:is(:has([data-roulette]), :has([data-merch-reel]), [data-page='product'], :not([data-work-view='list']):has([data-reel])) .site-header[data-about] {
+  body:is(:has([data-roulette]), :has([data-merch-reel]), [data-page='product'], :has([data-reel])) .site-header[data-about] {
     top: auto;
     bottom: var(--margin);
     align-items: flex-end;
   }
 
-  body:is(:has([data-roulette]), :has([data-merch-reel]), [data-page='product'], :not([data-work-view='list']):has([data-reel])) .site-header[data-about] .about-panel:not([hidden]) {
+  body:is(:has([data-roulette]), :has([data-merch-reel]), [data-page='product'], :has([data-reel])) .site-header[data-about] .about-panel:not([hidden]) {
     clip-path: inset(calc((1 - var(--about)) * (100% - var(--height-bubble))) 0 0 0);
-  }
-
-  body[data-work-view='list']:has([data-work-list]) .site-header[data-about] {
-    align-items: flex-start;
-  }
-
-  body[data-work-view='list']:has([data-work-list]) .site-header[data-about] .about-panel:not([hidden]) {
-    clip-path: inset(0 0 calc((1 - var(--about)) * (100% - var(--height-bubble))) 0);
   }
 
   .site-header[data-about] .about-panel:not([hidden]) {
@@ -697,7 +738,8 @@ main,
 
 @media not ((max-width: 48rem) or ((max-height: 30rem) and (pointer: coarse))) {
   .site-header[data-about] {
-    --team-name: calc(8px * 1.15 + var(--gap));
+    /* The name shows over the portrait, so no line above it. */
+    --team-name: 0px;
     --team-photo-w: min(
       calc(var(--about-col) - var(--gap) * 2),
       calc((100dvh - var(--margin) * 2 - var(--height-bubble) - 1px - var(--gap) * 4 - var(--team-name) * 2) / 2 * 3 / 4)

@@ -62,10 +62,14 @@ const MEDIA = `{ kind, image ${IMAGE}, poster ${IMAGE}, videoUrl, "videoFileUrl"
 const QUERIES = {
   settings: `*[_type == "siteSettings"][0] {
     title, description, email, links[] { label, url },
-    news { enabled, items[] { _key, title, link, images[] ${IMAGE}, image ${IMAGE} } }
+    news { enabled, items[] {
+      _key, title, link,
+      body[] { _key, _type, _type == "image" => ${IMAGE}, _type == "newsText" => { text } },
+      images[] ${IMAGE}, image ${IMAGE}
+    } }
   }`,
   projects: `*[_type == "project" && defined(slug.current)] | order(year desc, title asc) {
-    _id, title, displayTitle, "slug": slug.current, brand, year, time, categories, description, credits,
+    _id, title, displayTitle, contribution, "slug": slug.current, brand, year, time, categories, description, credits,
     showInWork, showInArchive, mainMedia ${MEDIA}, thumbnail ${MEDIA}
   }`,
   homeProjectIds: `*[_type == "homePage"][0].projects[]._ref`,
@@ -141,13 +145,23 @@ const TRANSFORMS = {
     const items = news?.enabled
       ? (news.items ?? [])
           .map((item) => {
-            // images[] is current; a lone `image` is kept so older published items still show.
-            const images = (item.images?.length ? item.images : item.image ? [item.image] : [])
-              .map((image) => toImage(image))
+            // body[] (pictures and text) is current. Until an item's pictures are moved into
+            // it, the older images[] (or a lone `image`) still shows.
+            const old = item.images?.length ? item.images : item.image ? [item.image] : [];
+            const source = item.body?.length ? item.body : old.map((image) => ({ ...image, _type: 'image' }));
+            const blocks = source
+              .map((block) =>
+                block._type === 'newsText'
+                  ? block.text?.length && { kind: 'text', key: block._key, text: block.text }
+                  : (() => {
+                      const image = toImage(block);
+                      return image && { kind: 'image', key: block._key, ...image };
+                    })(),
+              )
               .filter(Boolean);
-            return { _key: item._key, title: item.title, link: item.link, images };
+            return { _key: item._key, title: item.title, link: item.link, blocks };
           })
-          .filter((item) => item.title && item.images.length)
+          .filter((item) => item.title && item.blocks.length)
       : [];
     return {
       ...placeholders.settings,

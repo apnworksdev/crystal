@@ -128,6 +128,7 @@ function fillLoop({ keepPlace = false } = {}) {
   rowsEl.prepend(above);
   home = period * sets;
   box.scrollTop = home + place;
+  lastScrollTop = box.scrollTop;
   currentRow?.removeAttribute('data-current');
   currentRow = null;
   followCurrentRow();
@@ -138,10 +139,16 @@ function fillLoop({ keepPlace = false } = {}) {
 /* ---------- Phone: the current row ----------
 
    There is no hover on a phone. The row on the line just under the still is the current
-   one: it is marked, and the still shows its picture. The rows snap to that line. */
+   one: it is marked, and the still shows its picture. The rows snap to that line.
+   The mark follows the finger (the client's notes): as soon as a swipe up has moved a few
+   pixels, the next row, the one coming to the line, is current, instead of the old row
+   staying marked while it slides away under the picture. */
 
 let currentRow = null;
 let currentFrame = 0;
+let lastScrollTop = 0;
+// How far a swipe up moves before the next row takes the mark.
+const FOLLOW_PX = 4;
 
 function markCurrent(row) {
   if (row === currentRow) return;
@@ -163,7 +170,8 @@ function followCurrentRow() {
   if (!shown.length) return;
   const base = shown[0].offsetTop;
   // The line, a few pixels into the first row under the still.
-  const line = (scrollBox()?.scrollTop ?? 0) + 6;
+  const scrollTop = scrollBox()?.scrollTop ?? 0;
+  const line = scrollTop + 6;
   let low = 0;
   let high = shown.length - 1;
   while (low < high) {
@@ -171,6 +179,10 @@ function followCurrentRow() {
     if (shown[mid].offsetTop - base <= line) low = mid;
     else high = mid - 1;
   }
+  // Moving on through the list: the row coming up to the line takes the mark at once.
+  const onward = scrollTop > lastScrollTop;
+  lastScrollTop = scrollTop;
+  if (onward && low < shown.length - 1 && line - (shown[low].offsetTop - base) > 6 + FOLLOW_PX) low += 1;
   const row = shown[low].firstElementChild;
   if (row?.hasAttribute('data-work-row')) markCurrent(row);
 }
@@ -191,6 +203,8 @@ function recentre() {
   if (!sets) return;
   endLight();
   rowsEl.scrollTop -= sets * period;
+  // The same rows by another copy: not a swipe, so the mark's direction starts over here.
+  lastScrollTop = rowsEl.scrollTop;
   // A row being brought to the line is the same row a few sets back now.
   if (pick) pick.top -= sets * period;
   // Same rows on screen, but other copies: the mark follows to the one in view.
@@ -584,9 +598,8 @@ function switchView(view) {
   });
   Promise.race([out.finished.catch(() => {}), new Promise((resolve) => window.setTimeout(resolve, 240))]).then(() => {
     if (switching !== generation || !content.isConnected) return;
-    // Phone: the list docks the header at the top and the stack at the bottom. It glides
-    // there, and the new view comes with it from where the header was, as one block: the
-    // list hangs under the header and rises with it, the stack comes down with it.
+    // Phone: both views dock the header at the bottom, so it stays put. Should a view ever
+    // place it elsewhere, it glides there and the new view comes with it as one block.
     const header = document.querySelector('.site-header');
     const before = header?.getBoundingClientRect().top;
     setView(view);
@@ -618,6 +631,7 @@ export function setUpWork() {
   stillHref = '';
   cancelAnimationFrame(currentFrame);
   currentFrame = 0;
+  lastScrollTop = 0;
   endLight();
   list = document.querySelector('[data-work-list]');
   if (!list) {
@@ -763,6 +777,7 @@ function restoreRow() {
   const rowsEl = scrollBox();
   if (!rowsEl || period <= 0) return;
   rowsEl.scrollTop = home + back.place;
+  lastScrollTop = rowsEl.scrollTop;
   const row = originalRows().find((candidate) => candidate.getAttribute('href') === back.href);
   if (row) showStill(row.dataset.still, back.href, visibleRowFor(back.href));
 }

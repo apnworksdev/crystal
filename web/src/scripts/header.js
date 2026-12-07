@@ -4,6 +4,8 @@
 import { collapseArchive, reopenArchiveBar } from './archive.js';
 import { closeNewsFolding, closeNewsWithAbout, dismissNews, hideNewsNow, openNewsWithAbout } from './news.js';
 import { clearFooterReveal, footerIsRaised, homeFooterTop, lowerFooter, raiseFooter } from './footer-reveal.js';
+import { landedMs, uiEase, uiEasing } from './motion.js';
+import { placeScrollLine, watchScrollLine } from './scroll-line.js';
 import { pinProductMorph, productMenuClosed, productMenuOpening } from './product.js';
 // Dragging the bottom edge of the About, Team and News windows (wires itself up once).
 import './box-resize.js';
@@ -24,7 +26,7 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const phone = matchMedia('(max-width: 48rem), (max-height: 30rem) and (pointer: coarse)');
 // Pages whose phone header is docked at the bottom. Same list as header.css.
 const DOCKED_BOTTOM =
-  ":is(:has([data-roulette]), :has([data-merch-reel]), [data-page='product'], :not([data-work-view='list']):has([data-reel]))";
+  ":is(:has([data-roulette]), :has([data-merch-reel]), [data-page='product'], :has([data-reel]))";
 const SECTION_MS = 180;
 
 const NAV = [
@@ -442,7 +444,7 @@ function showAboutTab(panel, tab) {
   // Only the contents fade: the red frame stays up while they change.
   const contents = (view) => (view ? [...view.children].filter((child) => !child.matches('.about-panel__team-head, .news-panel__head')) : []);
   const fadeOut = contents(oldView).map((child) =>
-    child.animate([{ opacity: 1 }, { opacity: 0 }], { duration: fade, easing: EXPO_OUT, fill: 'forwards' }),
+    child.animate([{ opacity: 1 }, { opacity: 0 }], { duration: fade, easing: uiEasing(), fill: 'forwards' }),
   );
   const swap = { out: { cancel: () => fadeOut.forEach((animation) => animation.cancel()) }, timer: 0 };
   // A timer, not the animation's end: a background tab never runs it.
@@ -452,7 +454,7 @@ function showAboutTab(panel, tab) {
     applyAboutTab(panel, tab);
     swap.out.cancel();
     contents(aboutView(panel, tab)).forEach((child) =>
-      child.animate([{ opacity: 0 }, { opacity: 1 }], { duration: fade, easing: EXPO_OUT }),
+      child.animate([{ opacity: 0 }, { opacity: 1 }], { duration: fade, easing: uiEasing() }),
     );
   }, fade);
   tabSwap = swap;
@@ -481,13 +483,35 @@ function setTeamOpen(panel, open) {
   // Closing keeps the team showing while the row narrows over it, then takes it away.
   if (!open) panel.removeAttribute('data-team-closed');
   const ms = parseFloat(getComputedStyle(header).getPropertyValue('--grow-duration')) * 1000 || 500;
-  // Opening and closing share the client's curve: 500ms on cubic-bezier(0.19, 1, 0.22, 1).
-  const animation = panel.animate([{ width: `${from}px` }, { width: `${to}px` }], { duration: ms, easing: EXPO_OUT });
+  // Opening and closing share the site's curve (--ease-out) and length.
+  const animation = panel.animate([{ width: `${from}px` }, { width: `${to}px` }], { duration: ms, easing: uiEasing() });
   teamMotion = { animation, closing: !open, timer: window.setTimeout(() => endTeamMotion(panel), ms) };
   if (open) {
     teamMotion.closing = false;
     panel.querySelector('.about-panel__team')?.scrollTo(0, 0);
   }
+}
+
+/** The thin white line beside the team portraits while there are more below (scroll-line.js). */
+function placeTeamLine(panel) {
+  const team = panel?.querySelector('.about-panel__team');
+  placeScrollLine(
+    panel?.querySelector('[data-team-scroll]'),
+    team,
+    team?.querySelector('[data-team-list]'),
+    team?.querySelector('.about-panel__team-head'),
+  );
+}
+
+const teamLineWatched = new WeakSet();
+
+/** The About panel persists with the header, so its team line is wired up once. */
+function watchTeamLine(header) {
+  const panel = aboutPanel(header);
+  const team = panel?.querySelector('.about-panel__team');
+  if (!panel || !team || teamLineWatched.has(panel)) return;
+  teamLineWatched.add(panel);
+  watchScrollLine(team, [panel, team], () => placeTeamLine(panel));
 }
 
 /** Desktop: Team has a window of its own and it is showing. */
@@ -523,7 +547,7 @@ function setCopyOpen(panel, open) {
   const gap = parseFloat(getComputedStyle(header).getPropertyValue('--small-gap')) || 1;
   const shut = { width: '0px', minWidth: '0px', marginRight: `${-gap}px`, opacity: 0 };
   const shown = { width: `${copyWidth || to - from}px`, minWidth: '0px', marginRight: '0px', opacity: 1 };
-  const options = { duration: ms, easing: EXPO_OUT };
+  const options = { duration: ms, easing: uiEasing() };
   copyMotion = {
     closing: !open,
     animations: [
@@ -588,33 +612,14 @@ function openAbout(moveFocus) {
   if (moveFocus) header.querySelector('[data-about-close]')?.focus();
 }
 
-/** Phone: the menu link that sits on the header row once the column opens. The column
-    grows up from a header docked at the bottom, and down everywhere else. */
-function phoneRowLink(header) {
-  const links = navLinks(header);
-  return document.body.matches(DOCKED_BOTTOM) ? links[links.length - 1] : links[0];
-}
-
-function phoneRowWidth(header) {
-  const link = phoneRowLink(header);
-  if (!link) return 0;
-  if (!link.style.getPropertyValue('--full')) measureBubbles(header);
-  return parseFloat(link.style.getPropertyValue('--full')) || 0;
-}
-
-const HANDOVER_MIN_PX = 0.5;
-const HANDOVER_MAX_PX = 40;
-
 function finishAboutClose(moveFocus) {
   if (!aboutOpen) return;
   const header = document.querySelector('.site-header');
-  // Phone: where the strip ended, so the row's link can take over from exactly there.
-  const strip = phone.matches ? aboutPanel(header)?.getBoundingClientRect() : null;
   hideAbout();
   applyNav(true, moveFocus, undefined, { fromAbout: true });
-  // The windows have narrowed back to the menu's width, so the menu is already there:
-  // its boxes take their full size at once, and only the labels fade in.
-  if (header && !phone.matches) {
+  // The menu comes back as it was before About opened: its boxes take their full size at
+  // once, and only the labels fade in. (Desktop: the strip has already narrowed onto it.)
+  if (header) {
     bubbleTargets(header).forEach((target) => {
       target.getAnimations().forEach((animation) => {
         if (animation.transitionProperty === '--bubble' || animation.transitionProperty === 'margin-right') {
@@ -623,23 +628,6 @@ function finishAboutClose(moveFocus) {
       });
     });
     header.querySelector('.site-header__nav')?.getAnimations().forEach((animation) => animation.finish());
-  }
-  // Phone: the strip ended as the header row's link, so that one box is already there; the
-  // rest of the column grows from it.
-  if (header && phone.matches && !reducedMotion.matches) {
-    const link = phoneRowLink(header);
-    link?.getAnimations().forEach((animation) => {
-      if (animation.transitionProperty === '--bubble') animation.finish();
-    });
-    // The link sits a pixel or so from where the strip ended (the panel and the column are laid
-    // out separately), which read as a jump as the window closed. It starts on the strip and
-    // settles into place on the opening curve.
-    const dx = strip && link ? strip.left - link.getBoundingClientRect().left : 0;
-    // Under half a pixel shows no jump; more than a few pixels means the layout changed under
-    // it (a rotation), and a glide across would look wrong.
-    if (Math.abs(dx) >= HANDOVER_MIN_PX && Math.abs(dx) < HANDOVER_MAX_PX) {
-      link.animate([{ translate: `${dx}px 0` }, { translate: '0 0' }], { duration: growMs(header), easing: EXPO_OUT });
-    }
   }
   reopenArchiveBar();
 }
@@ -679,22 +667,19 @@ function closeAboutToNav(moveFocus) {
 
   // Fold news with About.
   closeNewsWithAbout();
-  // Phone: the menu is a column, so the strip narrows to the one row of it that sits on the
-  // header row, then the column grows from it.
-  const menuWidth = phoneRowWidth(header);
-  if (menuWidth) panel.style.setProperty('--about-from', `${menuWidth}px`);
-  const fullWidth = panel.getBoundingClientRect().width;
-  panel.style.setProperty('--about-w-end', fullWidth > menuWidth && menuWidth ? String(menuWidth / fullWidth) : '0');
+  // Phone: the windows fold away and hand straight back to the open menu, at full size and
+  // where it was, as the client asks. They used to narrow to one row and then regrow the
+  // column from it, which left only the logo and toggle showing for a moment.
+  panel.style.setProperty('--about-w-end', '1');
   header.setAttribute('data-about-closing', '');
-  // The windows fold down first, then narrow back to the menu. The last of those ends it.
   endAboutClose = (event) => {
-    if (event && (event.target !== panel || event.propertyName !== '--about-w')) return;
+    if (event && (event.target !== panel || event.propertyName !== '--about')) return;
     clearAboutMotion();
     finishAboutClose(moveFocus);
   };
   panel.addEventListener('transitionend', endAboutClose);
-  // Fallback for a background tab, which never runs the transitions: fold, then narrow.
-  aboutMotion = window.setTimeout(endAboutClose, grow * 2 + 100);
+  // Fallback for a background tab, which never runs the transition.
+  aboutMotion = window.setTimeout(endAboutClose, grow + 100);
 }
 
 let stripGhost = null;
@@ -715,9 +700,6 @@ function clearStripGhost() {
 function growMs(header) {
   return parseFloat(getComputedStyle(header).getPropertyValue('--grow-duration')) * 1000 || 500;
 }
-
-/** The expo-out of EXPO_OUT, for motion driven frame by frame. */
-const expoOut = (p) => (p >= 1 ? 1 : 1 - 2 ** (-10 * p));
 
 /** Desktop: the folded windows hand back to the menu row (see closeAboutToNav). */
 function handBackStrip(header, panel, moveFocus) {
@@ -770,7 +752,7 @@ function handBackStrip(header, panel, moveFocus) {
   const place = () => {
     const box = header.getBoundingClientRect();
     const to = aboutLink.getBoundingClientRect();
-    const e = expoOut(Math.min(1, (performance.now() - t0) / grow));
+    const e = uiEase(Math.min(1, (performance.now() - t0) / grow));
     const left = stripLeft + (to.left - stripLeft) * e;
     const right = stripRight + (to.right - stripRight) * e;
     ghost.style.top = `${logo.top - box.top}px`;
@@ -966,9 +948,8 @@ function delay(ms) {
 /** How long the open menu takes to fold away: the staggered links, until the last is gone. */
 function menuCloseMs(header) {
   const style = getComputedStyle(header);
-  // The links fold on --ease-fold (the opening expo-out), which has visually landed a
-  // little past half its length, so the next page needn't wait for its tail.
-  const fold = parseFloat(style.getPropertyValue('--fold-duration')) * 1000 * 0.6;
+  // The links fold on --ease-fold (the site's curve); the next page needn't wait for its tail.
+  const fold = landedMs(parseFloat(style.getPropertyValue('--fold-duration')) * 1000);
   const stagger = parseFloat(style.getPropertyValue('--fold-stagger'));
   if (!Number.isFinite(fold) || !Number.isFinite(stagger)) return motionMs(header);
   return fold + stagger * (navLinks(header).length - 1);
@@ -1029,8 +1010,8 @@ function swapClosedSection(header, from, to, generation) {
   stale.forEach((link) => link.style.setProperty('--bubble', '0'));
   if (incoming) incoming.style.setProperty('--bubble', '1');
 
-  // Expo-out has visually landed a little past half its length.
-  const swapMs = (parseFloat(getComputedStyle(header).getPropertyValue('--grow-duration')) * 1000 || 500) * 0.56;
+  // Once the swap has visually landed on the site's curve.
+  const swapMs = landedMs(parseFloat(getComputedStyle(header).getPropertyValue('--grow-duration')) * 1000 || 500);
   return delay(swapMs + 40).then(() => {
     if (generation !== leaveGeneration || !header.isConnected) return;
     links.forEach((link) => {
@@ -1134,7 +1115,6 @@ export function prepareSectionLeave(nextPathname, currentPathname = location.pat
 
 // The pieces of the header row. A new page can rearrange them: on the Archive, News hangs
 // below the column bar instead of sitting in the row, so the nav and the + move over.
-const EXPO_OUT = 'cubic-bezier(0.19, 1, 0.22, 1)';
 const ROW_PARTS = '.site-header__logo, [data-news-panel], .site-header__context, .site-header__nav, .site-header__toggle';
 let rowBefore = null;
 
@@ -1152,9 +1132,9 @@ function rowPlaces(header) {
 /* ---------- The header changing place ----------
 
    On a phone the header sits in a different place on each page: docked at the bottom on
-   Home, Merch and the Work stack, at the top on the Work list, in the middle elsewhere. The
+   Home, Merch and Work (stack and list), in the middle elsewhere. The
    distance can be most of the screen, so on the opening curve at its usual length it covered
-   80px or more in a frame and read as a drop. It glides on the same expo-out over twice the
+   80px or more in a frame and read as a drop. It glides on the site's curve over twice the
    grow duration, which halves the first frames' speed; most of the way is still covered in
    the first third. */
 
@@ -1183,7 +1163,7 @@ const HOLD_IDLE_MS = 1000;
 /**
  * Holds `animation` on its first frame while the page is still busy laying itself out, then
  * plays it from rest. A glide starts in the same moment a new page or view is laid out, and
- * the next frames can take 60-100ms (the Awards page clones its list, for one). The expo-out
+ * the next frames can take 60-100ms (the Awards page clones its list, for one). The site's curve
  * covers its fastest stretch in exactly that time, so the header jumped 100px or more in one
  * frame. It now waits for two calm frames in a row (a few hundredths of a second on a light
  * page), never more than HOLD_MAX_MS. The timer covers a background tab, which never runs
@@ -1223,7 +1203,7 @@ export function glideFrom(element, dx, dy, ms = headerGlideMs()) {
   return startAfterPaint(
     element.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0px 0px' }], {
       duration: ms,
-      easing: EXPO_OUT,
+      easing: uiEasing(),
       composite: 'add',
     }),
   );
@@ -1276,11 +1256,13 @@ export function rememberHeaderRow() {
   headerBefore = { top: box.top, left: box.left };
 }
 
-/** After the swap, pieces the new page moved slide there instead of jumping. */
-function slideHeaderRow(header) {
+/** After the swap and the page's own setup, pieces the new page moved slide there instead
+    of jumping (page.js calls this). */
+export function slideHeaderRow(header = document.querySelector('.site-header')) {
   const before = rowBefore;
   rowBefore = null;
-  if (!before || reducedMotion.matches || document.body.dataset.page === 'project') return;
+  if (header) header.rowSettled = null;
+  if (!header || !before || reducedMotion.matches || document.body.dataset.page === 'project') return;
   const after = rowPlaces(header);
   const ms = parseFloat(getComputedStyle(header).getPropertyValue('--grow-duration')) * 1000 || 500;
   let moved = false;
@@ -1299,22 +1281,23 @@ function slideHeaderRow(header) {
     startAfterPaint(
       element.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0px, 0px)' }], {
         duration: ms,
-        easing: EXPO_OUT,
+        easing: uiEasing(),
         composite: 'add',
       }),
       resolveRowStarted,
     );
   });
-  // Settles when the slide has visually landed on the expo-out (it may be held a moment
+  // Settles when the slide has visually landed on the site's curve (it may be held a moment
   // first, startAfterPaint). The archive waits for it before its column bar opens, so the
   // two never move over each other (archive.js).
-  header.rowSettled = moved ? rowStarted.then(() => delay(ms * 0.56)) : null;
+  header.rowSettled = moved ? rowStarted.then(() => delay(landedMs(ms))) : null;
 }
 
 /** Syncs the active link without replaying the open/close menu animation. */
 export function setUpHeader() {
   const header = document.querySelector('.site-header');
   if (!header) return;
+  watchTeamLine(header);
   // A section change leaves the previous page's raise mid-flight; start clean.
   clearFooterReveal();
   leftFromAbout = false;
@@ -1335,7 +1318,6 @@ export function setUpHeader() {
     views.hidden = !onWork;
   }
   header.classList.remove('is-views-out');
-  slideHeaderRow(header);
   glideHeaderToPlace(header);
 
   if (document.body.dataset.page === 'project') dismissAbout();
@@ -1563,9 +1545,7 @@ function openMenuWidth(header) {
     }
     // The News popup sits in the row beside the logo while it is open.
     if (!piece.matches('.site-header__logo, .news-panel, .site-header__context, .site-header__toggle')) return;
-    const style = getComputedStyle(piece);
-    if (style.display === 'none' || style.position === 'absolute' || style.position === 'fixed') return;
-    width += piece.getBoundingClientRect().width + (parseFloat(style.marginLeft) || 0);
+    width += rowPieceWidth(piece);
   });
   return Math.round(width);
 }
@@ -1579,37 +1559,46 @@ function raiseMenuFooter() {
   raiseFooter();
 }
 
-/** Desktop, once the menu has opened: the footer ends where the menu does, before its x. */
+/** The width a row piece takes beside the logo: none when it is hidden or out of the row. */
+function rowPieceWidth(piece) {
+  if (!piece) return 0;
+  const style = getComputedStyle(piece);
+  if (style.display === 'none' || style.position === 'absolute' || style.position === 'fixed') return 0;
+  return piece.getBoundingClientRect().width + (parseFloat(style.marginLeft) || 0);
+}
+
+/** The width of the row pieces the footer leaves out: the News window and the page's title
+    beside the logo. Without them the footer is the same width on every page and with About open. */
+function footerExcludedWidth(header) {
+  return rowPieceWidth(header.querySelector(':scope > .news-panel')) + rowPieceWidth(header.querySelector(':scope > .site-header__context'));
+}
+
+/** Desktop, once the menu has opened: the footer is the logo and the menu links, up to the
+    gap before the x. */
 function fitFooterToToggle(header) {
   if (phone.matches || !footerIsRaised()) return;
   const logo = header.querySelector('.site-header__logo')?.getBoundingClientRect();
   const toggleEl = header.querySelector('.site-header__toggle');
   const toggle = toggleEl?.getBoundingClientRect();
   if (!logo || !toggle) return;
-  // The open menu without its close button: up to the gap before the x.
-  const end = toggle.left - (parseFloat(getComputedStyle(toggleEl).marginLeft) || 0);
-  if (end <= logo.left) return;
-  document.querySelector('.site-footer')?.style.setProperty('--menu-w', `${Math.round(end - logo.left)}px`);
+  // The x and the gap before it are left out.
+  const end = toggle.right - rowPieceWidth(toggleEl);
+  const width = end - logo.left - footerExcludedWidth(header);
+  if (width > 0) setFooterWidth(width);
 }
 
-/** Desktop: the footer is as wide as the open menu without its close button (footer.css). */
+/** Desktop: the footer is as wide as the logo and the open menu links (footer.css), without the
+    x, the News window or the title beside the logo. */
 function sizeMenuFooter() {
   const header = document.querySelector('.site-header');
-  const toggle = header?.querySelector('.site-header__toggle');
-  // The row ends with the x; the footer stops before it.
-  const closeWidth = toggle
-    ? toggle.getBoundingClientRect().width + (parseFloat(getComputedStyle(toggle).marginLeft) || 0)
-    : 0;
-  document.querySelector('.site-footer')?.style.setProperty('--menu-w', `${Math.max(0, openMenuWidth(header) - closeWidth)}px`);
+  if (!header) return;
+  const closeWidth = rowPieceWidth(header.querySelector('.site-header__toggle'));
+  setFooterWidth(openMenuWidth(header) - closeWidth - footerExcludedWidth(header));
 }
 
-// The News popup opens and closes in the same row, also while the menu is open, so the
-// raised footer follows its width. The header persists across pages: observed once.
-const newsPanel = document.querySelector('[data-news-panel]');
-if (newsPanel && 'ResizeObserver' in window) {
-  new ResizeObserver(() => {
-    if (!phone.matches && footerIsRaised()) sizeMenuFooter();
-  }).observe(newsPanel);
+/** The raised footer's width (footer.css reads --menu-w). */
+function setFooterWidth(px) {
+  document.querySelector('.site-footer')?.style.setProperty('--menu-w', `${Math.max(0, Math.round(px))}px`);
 }
 
 /** Phone, header docked at the bottom: the footer pushes it up as it arrives. The

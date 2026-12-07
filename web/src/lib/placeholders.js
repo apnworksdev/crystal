@@ -20,6 +20,7 @@ const project = (id, title, brand, year, categories, picture, pages, time) => ({
   _id: id,
   title,
   displayTitle: title,
+  contribution: 'Custom Music',
   slug: id,
   brand,
   year,
@@ -199,10 +200,26 @@ export const settings = {
     {
       _key: 'emmys',
       title: 'Crystal featured at the Emmy Awards 26',
-      images: [image('ember'), image('moss')],
+      blocks: [
+        { kind: 'image', key: 'e1', ...image('ember') },
+        {
+          kind: 'text',
+          key: 'e2',
+          text: [
+            {
+              _type: 'block',
+              _key: 'e2a',
+              style: 'normal',
+              markDefs: [],
+              children: [{ _type: 'span', _key: 'e2b', marks: [], text: 'Sample news text. It scrolls with the pictures, in the order the editor sets.' }],
+            },
+          ],
+        },
+        { kind: 'image', key: 'e3', ...image('moss') },
+      ],
       link: null,
     },
-    { _key: 'sxsw', title: 'Live at SXSW', images: [image('moss')], link: null },
+    { _key: 'sxsw', title: 'Live at SXSW', blocks: [{ kind: 'image', key: 's1', ...image('moss') }], link: null },
   ],
   isPlaceholder: true,
 };

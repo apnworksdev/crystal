@@ -1,12 +1,11 @@
-// Mirror page. The camera is shown through the fluted glass (fluted-glass.js), exactly as
-// the project player's »« button shows a video: the microphone bends it as a soundtrack
-// does there, and moves the logo (logo-motion.js).
+// Mirror page. The camera is shown through the slice shift (slice-shift.js), exactly as
+// the project player's »« button shows a video. The microphone moves the logo
+// (logo-motion.js), which stays sharp above it; the split itself stays still.
 // Only this page loads this file. It needs no page-transition setup, because the
 // mirror page has no router.
 
-import { createLevel, spectrumEnergy } from '../lib/sound-level.js';
 import { MIC_PREAMP } from '../lib/wordmark.js';
-import { createFlutedGlass } from './fluted-glass.js';
+import { createSliceShift } from './slice-shift.js';
 import { setLogoMic } from './logo-motion.js';
 
 const root = document.querySelector('[data-mirror]');
@@ -19,14 +18,14 @@ const toggles = {
   video: root.querySelector('[data-mirror-toggle="video"]'),
 };
 
-/* ---------- Glass ---------- */
+/* ---------- Slice shift ---------- */
 
-let glass = null;
+let shift = null;
 
 function setUpGL() {
   // Mirrored, as a mirror shows a face.
-  glass ||= createFlutedGlass(canvas, { mirrored: true });
-  return Boolean(glass);
+  shift ||= createSliceShift(canvas, { mirrored: true });
+  return Boolean(shift);
 }
 
 /* ---------- Audio ---------- */
@@ -52,8 +51,8 @@ function unlockAudio() {
 function connectAudio(stream) {
   unlockAudio();
   if (!audioContext) return;
-  // The logo (logo-motion.js) and the glass both listen. A raw phone mic is quiet, so a
-  // preamp (+24 dB) lets soft speech move them while a quiet room stays still. Never sent
+  // The logo (logo-motion.js) listens. A raw phone mic is quiet, so a
+  // preamp (+24 dB) lets soft speech move it while a quiet room stays still. Never sent
   // to the speakers.
   analyser = audioContext.createAnalyser();
   analyser.fftSize = 2048;
@@ -83,21 +82,10 @@ let frame = 0;
 // The canvas fades in only once it holds a camera frame, so it never fades in black.
 let showing = false;
 
-// The sound that bends the glass, as on a project: the mic, easing to still when it's off.
-const level = createLevel();
-let bins = null;
-
-function micLevel() {
-  if (!analyser) return level.quiet();
-  if (bins?.length !== analyser.frequencyBinCount) bins = new Uint8Array(analyser.frequencyBinCount);
-  analyser.getByteFrequencyData(bins);
-  return level.update(spectrumEnergy(bins, analyser.context.sampleRate));
-}
-
 function draw() {
   frame = requestAnimationFrame(draw);
-  if (!glass || video.readyState < 2 || !video.videoWidth) return;
-  glass.draw(video, { level: micLevel(), time: performance.now() / 1000 });
+  if (!shift || video.readyState < 2 || !video.videoWidth) return;
+  shift.draw(video);
   if (!showing) {
     showing = true;
     render();

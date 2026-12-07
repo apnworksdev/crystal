@@ -119,7 +119,7 @@ body:is(
 /* Phone: the footer pushes the docked header up to the middle in the same movement.
    Only then: About moves the header too, and has its own motion. */
 @media (max-width: 48rem), (max-height: 30rem) and (pointer: coarse) {
-  body:is(:has([data-roulette]), :has([data-merch-reel]), :not([data-work-view='list']):has([data-reel])) .site-header:not([data-about]) {
+  body:is(:has([data-roulette]), :has([data-merch-reel]), :has([data-reel])) .site-header:not([data-about]) {
     transition: top var(--grow-duration) var(--ease-out);
   }
 
@@ -200,7 +200,7 @@ body:is(
     :has([data-awards-scroller]),
     [data-page='awards']
   ) .site-footer,
-  body:is(:has([data-roulette]), :has([data-merch-reel]), :not([data-work-view='list']):has([data-reel])) .site-header {
+  body:is(:has([data-roulette]), :has([data-merch-reel]), :has([data-reel])) .site-header {
     transition: none;
   }
 }

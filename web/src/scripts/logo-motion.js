@@ -3,9 +3,8 @@
 // Project page: the header logo moves while the video plays. When its sound can be read (a
 // file its host shares), C and R follow the bass, Y, S and T the mids, A and L the treble.
 // When it can't (a Vimeo player lives in another site's frame, or a file's host won't share
-// it), a stand-in sound moves them (lib/sound-level.js). The »« glass bends with the same
-// sound (projectSound). Pausing, or reaching the end, stops the logo where it is; playing
-// again carries on from there. Leaving the project puts it back.
+// it), a stand-in sound moves them (lib/sound-level.js). Pausing, or reaching the end, stops
+// the logo where it is; playing again carries on from there. Leaving the project puts it back.
 // Mirror page: the microphone (mirror.js hands over its analyser).
 
 import { createRandomSpectrum } from '../lib/sound-level.js';
@@ -148,15 +147,6 @@ function standInAnalyser() {
 function projectAnalyser(playing) {
   const node = playing instanceof HTMLVideoElement ? nodes.get(playing) : null;
   return node ? node.analyser : standInAnalyser();
-}
-
-/**
- * The sound the »« glass bends with: the same one the logo follows while the video plays,
- * or null when it is paused or hasn't started, so the glass settles with the logo.
- */
-export function projectSound() {
-  const playing = playingProjectVideo();
-  return playing ? projectAnalyser(playing) : null;
 }
 
 /** Matches the header logo to what the project's video is doing. */

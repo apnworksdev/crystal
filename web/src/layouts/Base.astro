@@ -167,7 +167,7 @@ const pageKind = player
                 hidden
                 aria-expanded="false"
                 aria-controls="project-info"
-              ></button>
+              ><span data-player-title-text></span><span class="site-header__name-plus" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4.5V19.5M4.5 12H19.5" stroke="currentColor" stroke-width="1" fill="none"></path></svg></span></button>
               <span class="site-header__name-text" data-player-label hidden></span>
             </h1>
             <button
@@ -182,14 +182,20 @@ const pageKind = player
           </div>
           <div class="site-header__info" id="project-info" data-player-info hidden></div>
         </div>
-        {/* The fluted glass over the video (project.js, fluted-glass.js), as on the mirror page. Off until clicked. */}
-        <button class="site-header__slot" type="button" data-player-fx aria-pressed="false" aria-label="Fluted glass effect"><span class="site-header__slot-icon" aria-hidden="true">»«</span></button>
+        {/* The slice shift over the video (project.js, slice-shift.js), as on the mirror page. Off until clicked. */}
+        <button class="site-header__slot" type="button" data-player-fx aria-pressed="false" aria-label="Slice shift effect"><span class="site-header__slot-icon" aria-hidden="true">»«</span></button>
+        {/* Phone only (the studio's design): play and pause at the start of the seek bar.
+            Desktop plays and pauses with a click on the picture. */}
+        <button class="site-header__play" type="button" data-player-play aria-label="Play">
+          <svg data-icon="play" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.5 12L7.5 18.5V5.5Z" fill="none" stroke="currentColor" stroke-width="1"></path></svg>
+          <svg data-icon="pause" viewBox="0 0 24 24" hidden aria-hidden="true"><path d="M9.5 6V18M14.5 6V18" fill="none" stroke="currentColor" stroke-width="1"></path></svg>
+        </button>
         <label class="site-header__seek">
           <span class="sr-only">Seek</span>
           <canvas class="site-header__wave" data-player-wave aria-hidden="true"></canvas>
           <input type="range" data-player-seek min="0" max="1000" value="0" step="1" />
         </label>
-        <span class="site-header__time" data-player-time>00:00:00:00</span>
+        <span class="site-header__time" data-player-time>00:00</span>
         <button class="site-header__close" type="button" data-player-close aria-label="Close">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.7 6.7L17.3 17.3M17.3 6.7L6.7 17.3" stroke="currentColor" stroke-width="1" fill="none"></path></svg>
         </button>
@@ -234,10 +240,9 @@ const pageKind = player
               return (
                 <div class="site-header__merch">
                   {item}
-                  <h1 class="site-header__product-title" data-product-title hidden></h1>
+                  <h1 class="site-header__product-title" data-product-title hidden><span data-product-name></span><span class="site-header__price" data-product-price></span></h1>
                   <div class="site-header__product" data-product-buy hidden>
-                    <span class="site-header__price" data-product-price></span>
-                    <a class="site-header__buy" data-product-link href="#" target="_blank" rel="noopener">
+                    <a class="site-header__buy" data-product-link href="#" rel="noopener">
                       Buy<span class="sr-only" data-product-buy-label></span>
                     </a>
                   </div>
@@ -262,7 +267,7 @@ const pageKind = player
       <div class="site-header__columns" data-archive-columns>
         <span>Index</span>
         <span>Project Title</span>
-        <span>Brand</span>
+        <span>Client</span>
         <span>Year</span>
         <span>Time</span>
       </div>

@@ -108,9 +108,13 @@
   display: none;
 }
 
-.mirror__toggle,
-.mirror__close {
+.mirror__toggle {
   width: var(--height-bubble);
+}
+
+/* As wide as the x it draws (21px), as on the studio's build. */
+.mirror__close {
+  width: 21px;
 }
 
 .mirror__toggle[aria-pressed='false'] {
@@ -132,8 +136,10 @@
 }
 
 .mirror__close svg {
-  width: 24px;
+  width: 21px;
   height: 24px;
+  /* As big as the menu's x (the toggle's scale). */
+  scale: 1.1;
 }
 
 /* While the browser asks for access. Close stays usable. */
@@ -155,5 +161,19 @@
     background-color: var(--foreground-color);
     color: var(--background-color);
     box-shadow: none;
+  }
+}
+
+@media (max-width: 48rem), (max-height: 30rem) and (pointer: coarse) {
+  /* Phone: the x is as narrow as on desktop, but a tap a little around it (not over the
+     other controls) still lands on it: the client keeps the larger tap area on mobile. */
+  .mirror__close {
+    position: relative;
+  }
+
+  .mirror__close::after {
+    content: '';
+    position: absolute;
+    inset: -10px -10px -10px 0;
   }
 }

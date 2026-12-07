@@ -31,8 +31,9 @@ export const product = defineType({
       name: 'url',
       title: 'Shop link',
       type: 'url',
-      description: 'Where visitors buy the product. Shown on the product page.',
-      validation: (rule) => rule.required().uri({ scheme: ['http', 'https'] }),
+      description:
+        'Optional. Buy emails the studio with the item in the subject; this link is only used if the site has no email address.',
+      validation: (rule) => rule.uri({ scheme: ['http', 'https'] }),
     }),
     defineField({
       name: 'size',

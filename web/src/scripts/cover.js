@@ -8,13 +8,13 @@
 // the router swaps the page, and fades once the project's own media is showing.
 
 import { stageBox } from '../lib/fit.js';
+import { landedMs, uiEasing } from './motion.js';
 
 // Slower than the client's 0.7s on request, so opening a project feels unhurried. The header
 // travels with it (MOVE_MS in project.js): change the two together.
 const COVER_MS = 1000;
-const EASING = 'cubic-bezier(0.19, 1, 0.22, 1)';
-// The expo-out has visually landed by this share of the motion: the next page loads from here.
-const LANDED = 0.55;
+// It moves on the site's curve (--ease-out, scripts/motion.js). The next page loads once the
+// motion has visually landed (landedMs), not at its very end.
 // The project fades its media in (project.css, 0.35s); the layer goes once that is done.
 const PROJECT_FADE_MS = 380;
 const HANDOFF_MS = 300;
@@ -158,7 +158,7 @@ export function startEnterCover(source, { keepOrigin = true } = {}) {
   } catch {
     // Leave can still run. It just will not shrink onto this picture.
   }
-  const timing = { duration: COVER_MS, easing: EASING, fill: 'forwards' };
+  const timing = { duration: COVER_MS, easing: uiEasing(), fill: 'forwards' };
   const grow = layer.animate([{ clipPath: clipTo(rect) }, { clipPath: 'inset(0px 0px 0px 0px)' }], timing);
   if (image && whole) {
     const start = fitBox(whole.ratio, rect, true);
@@ -171,7 +171,7 @@ export function startEnterCover(source, { keepOrigin = true } = {}) {
     if (image && whole) image.style.transform = placeAt(whole, whole);
     layer.getAnimations({ subtree: true }).forEach((animation) => animation.cancel());
   });
-  return Promise.race([wait(COVER_MS * LANDED), done]).then(() => {
+  return Promise.race([wait(landedMs(COVER_MS)), done]).then(() => {
     try {
       sessionStorage.setItem(ENTER_KEY, '1');
     } catch {
@@ -315,7 +315,7 @@ export function leaveCoverShrink() {
   document.body.append(layer);
   const animation = layer.animate([{ clipPath: 'inset(0px 0px 0px 0px)' }, { clipPath: clipTo(origin) }], {
     duration: COVER_MS,
-    easing: EASING,
+    easing: uiEasing(),
     fill: 'forwards',
   });
   return settled(animation).finally(() => layer.remove());
@@ -375,7 +375,7 @@ export function playLeaveCover() {
   document.body.append(layer);
   // The held black came up before the first paint. The new layer is the same black.
   held?.remove();
-  const timing = { duration: COVER_MS, easing: EASING, fill: 'forwards' };
+  const timing = { duration: COVER_MS, easing: uiEasing(), fill: 'forwards' };
   const shrink = layer.animate([{ clipPath: 'inset(0px 0px 0px 0px)' }, { clipPath: clipTo(rect) }], timing);
   if (image && whole) {
     const end = fitBox(whole.ratio, rect, true);

@@ -71,8 +71,9 @@ function measure() {
   return true;
 }
 
-// The title wraps onto a second line when it is wider than the screen, never a third: a
-// longer one loses words from the end and gets an ellipsis.
+// The title and Crystal's contribution under it take two lines at most: a title wider than
+// the screen wraps onto the second line when there is no contribution, and a longer one loses
+// words from the end and gets an ellipsis. The contribution is one line, cut by the CSS.
 const TITLE_LINES = 2;
 
 function titleLines(title) {
@@ -82,14 +83,21 @@ function titleLines(title) {
   return Math.round(inner / line);
 }
 
-function fitTitle(title, text) {
+function fitTitle(title, text, contribution = title.dataset.contribution ?? '') {
+  const name = title.querySelector('[data-reel-name]') ?? title;
+  const extra = title.querySelector('[data-reel-contribution]');
   title.dataset.full = text;
-  title.textContent = text;
+  title.dataset.contribution = contribution;
+  name.textContent = text;
+  if (extra) {
+    extra.textContent = contribution;
+    extra.hidden = !contribution;
+  }
   if (!title.clientHeight || titleLines(title) <= TITLE_LINES) return;
   const words = text.split(' ');
   while (words.length > 1) {
     words.pop();
-    title.textContent = `${words.join(' ').replace(/[\s\-–—:,.]+$/, '')}…`;
+    name.textContent = `${words.join(' ').replace(/[\s\-–—:,.]+$/, '')}…`;
     if (titleLines(title) <= TITLE_LINES) return;
   }
 }
@@ -100,7 +108,7 @@ function showWords(index) {
   const brand = root.querySelector('[data-reel-brand]');
   const title = root.querySelector('[data-reel-title]');
   if (brand) brand.textContent = card.dataset.brand || '';
-  if (title) fitTitle(title, card.dataset.title || '');
+  if (title) fitTitle(title, card.dataset.title || '', card.dataset.contribution || '');
   if (root.dataset.reelWords !== 'shown') root.dataset.reelWords = 'shown';
 }
 
@@ -267,7 +275,7 @@ function onKeyDown(event) {
 
 function refitTitle() {
   const title = root?.querySelector('[data-reel-title]');
-  if (title) fitTitle(title, title.dataset.full ?? title.textContent.trim());
+  if (title) fitTitle(title, title.dataset.full ?? title.querySelector('[data-reel-name]')?.textContent.trim() ?? '');
 }
 
 function refresh() {

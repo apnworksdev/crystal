@@ -40,17 +40,19 @@ lib/          data and helpers, no browser code
   content.js      every Sanity query and the shape of the data pages receive
   placeholders.js sample content, used when SANITY_PROJECT_ID is empty
   video.js        turns Vimeo or MP4 links into embed data
-  format.js       rich text to HTML, the category list
+  format.js       rich text to HTML, the Work filter list (CATEGORIES, kept in step with
+                  PROJECT_CATEGORIES in the Studio; values never change once used), buyHref
   pages.js        which projects get a page
   card-stack.js   card positions and easing for the merch stack and pile
   work-stack.js   card positions for the Work stack
   awards-loop.js  wrap maths and centred entry for the endless Awards roll
-  sound-level.js  the random stand-in spectrum used when a project video's sound can't be read, and
-                  the 0–1 level that bends the »« glass
+  sound-level.js  the random stand-in spectrum the logo follows when a project video's sound can't be read
+  easing.js       the motion curve as a function (cubic-bezier), and when a motion has visually landed
+  slice-shift.js  the strips of the picture effect: widths and shifts, scaled to the picture (theirs are a fixed 600px)
   wordmark.js     the client's CRYSTAL wordmark (Modulizer, glyph set V3): letter shapes, width balancing,
                   the wave, bass/mid/treble analysis and layout. No DOM
-  format.js also has formatTimecode (the player's HH:MM:SS:FF)
-  fit.js          containBox: where a contained (letterboxed) picture sits in its box; the »« glass
+  format.js also has formatPlayerTime (the player's time: mm:ss, h:mm:ss from an hour)
+  fit.js          containBox: where a contained (letterboxed) picture sits in its box; the »« effect
                   is drawn over exactly that part
 pages/        one file per route
 preview/      code that only exists in preview mode (draft-mode route, session check, click-to-edit)
@@ -58,16 +60,19 @@ scripts/      browser code (page.js: video autoplay, click-to-load Vimeo player;
               wordmark.js: draws the wordmark into a canvas; logo-motion.js: the header logo canvas; on a project it
               moves while the video plays (its sound when it can be read, a random stand-in otherwise) and
               stops when it pauses; on the mirror it follows the mic; intro.js: the red intro with the wave, shrinking into the
-              logo; fluted-glass.js: the one picture effect, shared by the mirror (camera) and the player's »«
-              button (on every video, off until clicked, loaded then). Sound ripples the seams and swells the
-              bands: a project's video sound, the mirror's mic. WebGL for the camera or a file it can
-              read; an SVG approximation on the player's wrapper for Vimeo or an unreadable file;
+              logo; slice-shift.js: the one picture effect (the studio's slice shift: upright strips that
+              slide past each other, straight edges staying straight), shared by the mirror (camera) and the
+              player's »« button (on every video, off until clicked, loaded then). Still, as on their build:
+              sound doesn't move the strips. WebGL, with soft cuts, for the camera or a
+              file it can read; the same strips as an SVG filter on the player's wrapper for Vimeo or an
+              unreadable file; motion.js: the motion curve for scripts, read from --ease-out;
               award-scramble.js: the Awards pointer scramble;
               footer-reveal.js: the footer rising from the bottom of the screen with the desktop menu;
               handoff.js: lets Merch hand its motion to a product page instead of the content fade; box-resize.js: dragging the bottom
               edge of the About, Team and News windows; scroll-end.js: scrollend with a fallback for
               Safari, used by every reel and strip that settles; header-scroll.js: moves the header
-              sideways when it runs past the screen)
+              sideways when it runs past the screen, never for a swipe inside something that scrolls itself;
+              scroll-line.js: the thin white scroll line beside the News pictures and the Team portraits)
 styles/       see below
 ```
 
@@ -111,15 +116,26 @@ web/src/styles/
 - **Never** create an index file that imports every stylesheet. It would send all the CSS to every page.
 - **`globals.css` is shared across projects.** Put project-specific base styles in `main.css` instead.
 - **Phone layout** uses one query, `(max-width: 48rem), (max-height: 30rem) and (pointer: coarse)`, at the end of each
-  stylesheet that needs it. `header.js` and `roulette.js` repeat it as `phone`, and `footer.css` and `header.css` negate it for desktop. Change all of them together. Desktop menus open
+  stylesheet that needs it. `header.js`, `roulette.js`, `reel.js`, `work.js`, `product.js`, `product-strip.js`, `intro.js` and `box-resize.js` repeat it in
+  `matchMedia`, and `footer.css`, `header.css`, `about.css` and `awards.css` negate it for desktop. Change all of them together. Desktop menus open
   sideways in the header row (including Work and Archive); the phone column menu is wrapped in that query in
   `header.css`.
-- **Opening motion** (menu, About, Home footer, stacks, page reveal) shares one curve: `--ease-out`,
-  `--grow-duration`, `--fade-duration`, `--text-delay` and `--stagger` in `variables.css`. Scripts that animate
-  by hand use the same expo-out. Reuse these instead of new timings.
-- **Closing uses the same curve.** The client's spec: menu, panels and filters open and close over 500ms on
-  `cubic-bezier(0.19, 1, 0.22, 1)` (`--ease-fold` and `--fold-duration` now equal the opening values). The desktop
-  footer's lines fade in 200ms after it opens, 50ms apart, 300ms each, and all fade out together over 300ms.
+- **One motion curve, set in one place.** `--ease-out` in `variables.css` is the site's curve (the Crystal
+  guidelines' `cubic-bezier(0.118, 0.085, 0, 1)`). To change it, change that line and `--ease-landed` beside it
+  (`npm test` says the right value). CSS uses `var(--ease-out)`; scripts use `uiEasing()` (for `animate()`),
+  `uiEase(t)` (frame by frame) and `landedMs(ms)` (waiting for a motion to land) from `scripts/motion.js`, which
+  read the same line. Never paste the curve or a landing share like `* 0.56` anywhere else:
+  `lib/easing.test.js` fails if the curve appears in another file. The one exception is `follow()` in
+  `lib/card-stack.js`, which chases a target that keeps moving and so has to stay a memoryless exponential.
+- **Opening motion** (menu, About, Home footer, stacks, page reveal) uses that curve with `--grow-duration`,
+  `--fade-duration`, `--text-delay` (80ms: labels fade in that long after their box starts) and `--stagger`.
+  Reuse these instead of new timings.
+- **Closing uses the same curve.** The client's spec: menu, panels and filters open and close over 500ms on the
+  same curve (`--ease-fold` and `--fold-duration` equal the opening values). The desktop footer's lines fade in
+  200ms after it opens, 50ms apart, 300ms each, and all fade out together over 300ms.
+- **Window controls:** each x button is 21px wide, as on the studio's build; its icon is drawn at `scale: 1.1`, as big as
+  the menu's open x (the site owner's choice), so it spills about 1px either side. On a phone its tap
+  area reaches 10px further down (the window clips anything above or to the right).
 - **Utility classes come from `globals.css`:** `.sr-only` (visually hidden, still read by screen readers) and
   `.hidden`.
 
@@ -139,23 +155,23 @@ web/src/styles/
 
 | Block | Where | Elements |
 |---|---|---|
-| `site-header` | Base layout. The logo is drawn by `__wordmark` (a canvas); the SVG stays for no-JS | `__logo`, `__wordmark`, `__nav`, `__link`, `__merch`, `__product-title`, `__product`, `__price`, `__buy` |
+| `site-header` | Base layout. The logo is drawn by `__wordmark` (a canvas); the SVG stays for no-JS. On a product page the price is plain text inside `__product-title`, beside the name; `__product` holds Buy. The project player's bar is `__player`; on a phone its `__name` is a fixed tab on the top edge (with `__name-plus`) and `__play` sits before the seek bar | `__logo`, `__wordmark`, `__nav`, `__link`, `__merch`, `__product-title`, `__product`, `__price`, `__buy`, `__player`, `__name`, `__name-text`, `__name-plus`, `__name-head`, `__name-title`, `__info`, `__info-close`, `__slot`, `__play`, `__seek`, `__time`, `__close` |
 | `site-footer` | Base layout | `__link` |
 | `media` | Media.astro (no wrapper element) | `__image`, `__poster`, `__video`, `__play`, `__loop`, `__player` |
-| `news-panel` | NewsPanel.astro, in the header beside the logo. Opens only with About, closes on its own x or with About (no second copy) | `__head`, `__title`, `__close`, `__body`, `__bar`, `__titles`, `__item-title`, `__arrows`, `__arrow`, `__images`, `__image` |
+| `news-panel` | NewsPanel.astro, in the header beside the logo. Opens only with About, closes on its own x or with About (no second copy) | `__head`, `__title`, `__close`, `__body`, `__images`, `__image`, `__photos`, `__text` (a text block in an item's body), `__scroll` (the thin white scroll line, placed by scroll-line.js), `__bar` (under the pictures: arrow, centred title, arrow), `__arrow`, `__titles`, `__item-title` |
 | `intro` | Base layout, the red intro on first arrival: the plate until the canvas draws | `__plate`, `__canvas` |
 | `site-scroll` | Base layout, the scrolling area around the page content | none |
 | `project-cover` | Created by `cover.js`: the black layer that opens and closes a project | none |
 | `project-roulette` | ProjectRoulette.astro, the home carousel. A row on desktop, a vertical column on phone (`data-axis`). First click highlights (`.is-picked`, title in the header), a second opens | `__viewport`, `__track`, `__slide`, `__card`, `__media` |
-| `project-reel` | ProjectReel.astro, on /work | `__stage`, `__stack`, `__card`, `__run`, `__brand`, `__title` |
-| `work-list` | ProjectList.astro, the Work list on /work. Styled in `project-list.css` | `__head`, `__title`, `__filters`, `__filter`, `__layout`, `__table`, `__rows`, `__row`, `__brand`, `__panel`, `__still`, `__empty` |
-| `project` | projects/[slug]. `__fx` is the »« effect's canvas | `__fx`, `__header`, `__title`, `__meta`, `__media`, `__body`, `__description`, `__credits`, `__credit`, `__credit-label`, `__credit-value` |
+| `project-reel` | ProjectReel.astro, on /work. `__title` holds the name and, on a second line, Crystal's contribution | `__stage`, `__stack`, `__card`, `__run`, `__brand`, `__title`, `__name`, `__contribution` |
+| `work-list` | ProjectList.astro, the Work list on /work. Styled in `project-list.css`. On a phone the header docks at the bottom, as on the stack, and there are no filters | `__head`, `__title`, `__filters`, `__filter`, `__layout`, `__table`, `__rows`, `__row`, `__brand`, `__panel`, `__still`, `__empty` |
+| `project` | projects/[slug]. `__fx` is the »« effect's canvas | `__fx`, `__header`, `__title`, `__meta`, `__media`, `__body`, `__contribution`, `__description`, `__credits`, `__credit`, `__credit-label`, `__credit-value` |
 | `archive` | archive. A native snapping scroll; rows that pass the bar move above it (`archive.js`) | `__item`, `__index`, `__title`, `__brand`, `__year`, `__time`, `__snaps`, `__snap` (invisible snap points, one per row, that never move) |
 | `awards`, `award` | awards | `award__text`, `__char` (one per character, for the scramble), `__ceremony`, `__category`, `__work`, `__image`, `__year` |
 | `merch-reel` | merch page | `__stage`, `__stack`, `__card`, `__run` |
 | `product-strip` | product page. A row on desktop, a column on phone; the merch pile behind fades away as it opens | `__stage`, `__pile`, `__ghost`, `__track`, `__card`, `__run` |
-| `about-panel`, `team`, `team-member` | About panel in the header. There is no /about route. Desktop: News · About · Team windows, each with its own x (Team's sets `data-team-closed`) | `about-panel__head`, `__team-head`, `__title`, `__tabs`, `__tab`, `__close`, `__text`, `__team-link`, `__contact`, `__footer` (phone only), `team__list`, `team-member__name`, `__image`, `__card`, `__position`, `__description`, `__track`, `__track-label` |
-| `mirror` | Hidden /mirror page, opened by three quick clicks on the header logo. No header, footer or router | `__canvas`, `__video`, `__logo`, `__wordmark`, `__bar`, `__enter`, `__toggle`, `__slash`, `__close` |
+| `about-panel`, `team`, `team-member` | About panel in the header. There is no /about route. Desktop: News · About · Team windows, each with its own x (Team's sets `data-team-closed`) | `about-panel__head`, `__team-head`, `__title`, `__tabs`, `__tab`, `__close`, `__text`, `__team-link`, `__contact`, `__footer` (phone only), `team__list`, `team__scroll` (the thin white scroll line), `team-member__image` (the name shows over it on hover, focus or a tap), `__card`, `__name`, `__position`, `__description`, `__track`, `__track-label` |
+| `mirror` | Hidden /mirror page, opened by three quick clicks (`CLICKS` in `mirror-trigger.js`) on the header logo. No header, footer or router | `__canvas`, `__video`, `__logo`, `__wordmark`, `__bar`, `__enter`, `__toggle`, `__slash`, `__close` |
 | `not-found` | 404 page (`404.css`) | `__title`, `__link` |
 | `rotate-notice` | Base layout. Covers every page but the project player on a phone held sideways (`rotate-notice.css`); portrait and desktop never see it | `__logo`, `__text` |
 | `page-title`, `empty-message`, `rich-text` | Shared | none |
@@ -174,13 +190,13 @@ web/src/styles/
 
 | Type | Kind | Notes |
 |---|---|---|
-| `project` | Documents | `showInWork` and `showInArchive` switches. A project can be on both, one or neither. `credits` is one line per credit, "Role: Name", shown in two columns (`creditRows` in `lib/format.js`) |
+| `project` | Documents | `showInWork` and `showInArchive` switches. A project can be on both, one or neither. `credits` is one line per credit, "Role: Name", shown in two columns (`creditRows` in `lib/format.js`). `brand` is shown as "Client". `contribution` is Crystal's part ("Custom Music"), the line under the title on the Work stack and in the project details |
 | `homePage` | Single document | Ordered references to projects |
 | `award` | Documents | `ceremony`, `category`, `work`, `year`, `image` |
-| `product` | Documents | `title`, `price` (a string with currency), `url`, `images` |
+| `product` | Documents | `title`, `price` (a string with currency), `url` (optional), `images`. Buy emails the site's address with the item in the subject; `url` is only used without an email |
 | `aboutPage` | Single document | `content` (rich text) and a `team` array. Shown in the header About panel |
-| `siteSettings` | Single document | Site name, SEO description, email, social links, `news` (items with a title, one or more images and an optional title link). Opens in the header only with About |
-| `media` | Object | `kind` is `video` or `image`. A video is an uploaded file (`videoFile`, used first) or a link (`videoUrl`): Vimeo, or a direct MP4. Uploaded files are served by Sanity's CDN, which only lets an origin read them (the full glass, the real-sound logo) if it's in the project's CORS origins; elsewhere they still play. Only an MP4 its host shares (CORS) lets the logo follow the real sound and gets the full WebGL glass; Vimeo moves the logo with a random stand-in and gets the SVG approximation of the glass |
+| `siteSettings` | Single document | Site name, SEO description, email, social links, `news` (items with a title, a `body` of pictures and text blocks in any order, and an optional title link; an item's older `images` still show until they are moved into `body`, see `studio/migrations/news-body`). Opens in the header only with About |
+| `media` | Object | `kind` is `video` or `image`. A video is an uploaded file (`videoFile`, used first) or a link (`videoUrl`): Vimeo, or a direct MP4. Uploaded files are served by Sanity's CDN, which only lets an origin read them (the WebGL effect, the real-sound logo) if it's in the project's CORS origins; elsewhere they still play. Only an MP4 its host shares (CORS) lets the logo follow the real sound and gets the WebGL slice shift with soft cuts; Vimeo moves the logo with a random stand-in and gets the SVG version, with hard cuts |
 | `richText` | Array | Paragraphs, bold, italic and links only |
 
 Single documents have fixed IDs equal to their type name and are listed in `SINGLETONS` in
@@ -212,10 +228,11 @@ Single documents have fixed IDs equal to their type name and are listed in `SING
 - **Page changes take turns.** `page.js` gives each link click a turn and only the latest one navigates once its leave
   motion is done; once a change is handed to the router (or a project's cover starts), further in-site clicks wait
   for the new page. The back and forward buttons, or a script's own `navigate()` or `history.back()`, cancel any click
-  still in its leave motion.
+  still in its leave motion. The next page is fetched as the link is clicked (`fetchEarly` in `page.js`) and handed
+  to the router when it asks, so it loads during the leave motion instead of after it.
 - **Motion that starts as a page or view is laid out** (the header glide, the row slide) goes through `startAfterPaint`
   or `glideFrom` in `header.js`. They hold the first frame until the page has settled, so a heavy first frame can't
-  eat the fastest part of the expo-out and read as a jump.
+  eat the fastest part of the curve and read as a jump.
 - **Preview has no page transitions.** It uses normal page loads because click-to-edit needs a stable page, so test
   transitions with `npm run dev` or `dev:all`.
 - **Project pages look up their slug at runtime.** `pages/projects/[slug].astro` uses the slug instead of
@@ -223,5 +240,9 @@ Single documents have fixed IDs equal to their type name and are listed in `SING
 - **Sanity UI in the Studio uses `gap`, not `space`.** `space` is silently ignored in this version of `@sanity/ui`.
 - **Icons** are imported from their own path: `import { StarIcon } from '@sanity/icons/Star'`. The root export
   no longer has them.
+- **On a project page nothing may leave `transform`, `translate`, `filter` or `contain` on `.site-header`.** Any of them, even at 0,
+  makes the header the frame of fixed pieces inside it, and the phone player's title tab would sit on the bar instead
+  of the top of the screen (the tab is hidden while the header moves a project in or out). The sideways shift
+  (`--header-shift`) only applies while `data-header-shifted` is set.
 - **Vimeo playback can't be checked in the built-in browser pane.** It fails even on Vimeo's own player page.
   Check video in a real browser.

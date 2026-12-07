@@ -1,30 +1,29 @@
 // The project page is a player. The site header slides down and becomes its bar.
 
-import { formatTimecode } from '../lib/format.js';
+import { formatPlayerTime } from '../lib/format.js';
 import { containBox } from '../lib/fit.js';
+import { landedMs, uiEasing } from './motion.js';
 import { prefetch } from 'astro:prefetch';
 import { navigate } from 'astro:transitions/client';
 import { leaveCoverShrink, markLeave, takeEnterCover } from './cover.js';
 import { closeNav } from './header.js';
 import { headerFlip } from './header-flip.js';
 import { whenIntroDone } from './intro.js';
-import { projectSound, startLogoMotion } from './logo-motion.js';
-import { createLevel, spectrumEnergy } from '../lib/sound-level.js';
+import { startLogoMotion } from './logo-motion.js';
 import { createFilePlayback, createVimeoPlayback } from './playback.js';
 import { createWaveform, peaksFromMediaUrl, seededPeaks } from './waveform.js';
 
 const IDLE_MS = 3000;
 // The header travels to the bottom edge and becomes the player bar, and back, in step with
-// the black cover (COVER_MS in cover.js): 1s on the opening expo-out. Change the two
+// the black cover (COVER_MS in cover.js): 1s on the site's curve. Change the two
 // together. It used to take 300ms on a short ease, which read as a jump.
 const MOVE_MS = 1000;
 // Then the player bar opens out of the logo: once the move has visually landed on the
-// expo-out (a little past half its length), over the shared grow duration (variables.css).
-const EXPAND_DELAY_MS = MOVE_MS * 0.55;
+// site's curve (landedMs), over the shared grow duration (variables.css).
+const expandDelayMs = () => landedMs(MOVE_MS);
 const EXPAND_MS = 500;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const finePointer = matchMedia('(hover: hover) and (pointer: fine)');
-const EASE_OUT = 'cubic-bezier(0.19, 1, 0.22, 1)';
 
 let stop = () => {};
 let arrival = '';
@@ -162,7 +161,7 @@ function slideHeader() {
       { transform: start, transformOrigin: 'left center' },
       { transform: rest, transformOrigin: 'left center' },
     ],
-    { duration: MOVE_MS, easing: EASE_OUT },
+    { duration: MOVE_MS, easing: uiEasing() },
   );
   // Once the move ends the header must stay where it landed. The inline transform was the
   // start pose, and the player can still be opening: without this it flashed back to the
@@ -174,10 +173,10 @@ function slideHeader() {
   if (goingDown) {
     grow = header.querySelector('.site-header__player')?.animate(
       [{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }],
-      { duration: EXPAND_MS, delay: EXPAND_DELAY_MS, easing: EASE_OUT, fill: 'backwards', id: 'player-grow' },
+      { duration: EXPAND_MS, delay: expandDelayMs(), easing: uiEasing(), fill: 'backwards', id: 'player-grow' },
     );
   }
-  const total = grow ? Math.max(MOVE_MS, EXPAND_DELAY_MS + EXPAND_MS) : MOVE_MS;
+  const total = grow ? Math.max(MOVE_MS, expandDelayMs() + EXPAND_MS) : MOVE_MS;
   // A timer too: a background tab never finishes the animations.
   Promise.race([
     Promise.all([animation.finished, grow?.finished].map((done) => Promise.resolve(done).catch(() => {}))),
@@ -194,7 +193,6 @@ function settledMove(animation) {
     new Promise((resolve) => window.setTimeout(resolve, MOVE_MS + 80)),
   ]);
 }
-const SLIDE_EASE = EASE_OUT;
 
 /** Where the header sits before a project opens. Used to slide it back on a full page load. */
 export function rememberHeaderHome() {
@@ -234,7 +232,7 @@ export function slideHeaderDown() {
       { transform: 'translate(0px, 0px) translateY(-50%)', transformOrigin: 'left center' },
       { transform: `translate(0px, ${dy}px) translateY(-50%)`, transformOrigin: 'left center' },
     ],
-    { duration: MOVE_MS, easing: SLIDE_EASE, fill: 'forwards' },
+    { duration: MOVE_MS, easing: uiEasing(), fill: 'forwards' },
   );
   return settledMove(animation);
 }
@@ -264,7 +262,7 @@ function slideHeaderHome() {
       { transform: 'translate(0px, 0px)', transformOrigin: 'left center' },
       { transform: `translate(${dx}px, ${dy}px)`, transformOrigin: 'left center' },
     ],
-    { duration: MOVE_MS, easing: SLIDE_EASE, fill: 'forwards' },
+    { duration: MOVE_MS, easing: uiEasing(), fill: 'forwards' },
   );
   return settledMove(animation);
 }
@@ -323,6 +321,8 @@ function setPlayingMarks(playing) {
   document.querySelectorAll('[data-icon="pause"]').forEach((icon) => {
     icon.toggleAttribute('hidden', !playing);
   });
+  // The phone bar's play button says what a press will do.
+  document.querySelector('[data-player-play]')?.setAttribute('aria-label', playing ? 'Pause' : 'Play');
   startLogoMotion();
 }
 
@@ -336,10 +336,10 @@ function sharedMotion() {
     return raw.endsWith('ms') ? value : value * 1000;
   };
   return {
-    ease: style.getPropertyValue('--ease-out').trim() || 'cubic-bezier(0.19, 1, 0.22, 1)',
+    ease: uiEasing(),
     grow: ms('--grow-duration', 500),
     fade: ms('--fade-duration', 300),
-    textDelay: ms('--text-delay', 180),
+    textDelay: ms('--text-delay', 80),
   };
 }
 
@@ -428,7 +428,9 @@ export function setUpProject() {
 
   if (nameButton) {
     nameButton.hidden = !hasInfo;
-    nameButton.textContent = title;
+    // The text has its own span: the button also holds the phone tab's + (Base.astro).
+    const label = nameButton.querySelector('[data-player-title-text]');
+    if (label) label.textContent = title;
     nameButton.setAttribute('aria-expanded', 'false');
   }
   if (nameLabel) {
@@ -439,9 +441,11 @@ export function setUpProject() {
   if (infoHost) infoHost.hidden = true;
   name?.removeAttribute('data-open');
   if (seekLabel) seekLabel.hidden = !isVideo;
+  const playButton = player?.querySelector('[data-player-play]');
+  if (playButton) playButton.hidden = !isVideo;
   if (time) {
     time.hidden = !isVideo;
-    time.textContent = formatTimecode(0);
+    time.textContent = formatPlayerTime(0);
   }
   if (seek) {
     seek.value = '0';
@@ -488,8 +492,8 @@ export function setUpProject() {
     };
   };
 
-  // The description grows up out of the title block and shrinks back into it, on the shared
-  // expo-out. Its text fades in once the block has started to grow.
+  // The description grows up out of the title block and shrinks back into it, on the site's
+  // curve. Its text fades in once the block has started to grow.
   const setInfoOpen = (open) => {
     if (!hasInfo || !nameButton || !name || !player) return;
     if (open === infoOpen) return;
@@ -512,6 +516,9 @@ export function setUpProject() {
     }
 
     const motion = sharedMotion();
+    // Phone: the name is a tab at the top of the screen (fixed, project.css). It grows down
+    // and across from its corner, which stays put, and the bar's controls don't move.
+    const tab = getComputedStyle(name).position === 'fixed';
     const from = { left: now.left - base.left, width: now.width, height: now.height };
     // Measured as it will rest: closed, the details are hidden and do not widen the title.
     if (infoHost) infoHost.hidden = !open;
@@ -526,13 +533,18 @@ export function setUpProject() {
 
     const timing = { duration: motion.grow, easing: motion.ease };
     const grow = name.animate(
-      [
-        { left: `${from.left}px`, width: `${from.width}px`, height: `${from.height}px` },
-        { left: `${target.left}px`, width: `${target.width}px`, height: `${target.height}px` },
-      ],
+      tab
+        ? [
+            { width: `${from.width}px`, height: `${from.height}px` },
+            { width: `${target.width}px`, height: `${target.height}px` },
+          ]
+        : [
+            { left: `${from.left}px`, width: `${from.width}px`, height: `${from.height}px` },
+            { left: `${target.left}px`, width: `${target.width}px`, height: `${target.height}px` },
+          ],
       timing,
     );
-    slot?.animate([{ marginLeft: `${slotNow}px` }, { marginLeft: `${slotTo}px` }], timing);
+    if (!tab) slot?.animate([{ marginLeft: `${slotNow}px` }, { marginLeft: `${slotTo}px` }], timing);
 
     // The details' contents fade, not the details block: it carries the background now
     // (header.css), which has to grow with the name.
@@ -577,7 +589,8 @@ export function setUpProject() {
     idleTimer = window.setTimeout(() => {
       // Only a playing video hides the controls. Paused, stalled or not started, they
       // stay, so there is always a way to play or close.
-      if (signal.aborted || !playing) return;
+      // Open details stay too: someone may be reading the credits while it plays.
+      if (signal.aborted || !playing || infoOpen) return;
       // Never under a resting mouse: the controls would fade under it, and a click meant
       // for the x would land on the video. Moving away wakes and restarts this timer.
       if (player?.closest('.site-header')?.matches(':hover')) return;
@@ -595,40 +608,26 @@ export function setUpProject() {
     poster?.removeAttribute('hidden');
   };
 
-  // The »« button: the fluted glass (fluted-glass.js, the mirror page's effect) over the
-  // video while it plays, bent a little by its sound. Shown on every video, off until clicked, and only downloaded then.
-  // A file it can read is drawn through WebGL into the fx canvas, exactly as the mirror; a
-  // Vimeo player, or a file it can't read, gets the glass's SVG filter.
+  // The »« button: the slice shift (slice-shift.js, the mirror page's effect) over the
+  // video while it plays, still as on the studio's build. Shown on every video, off until
+  // clicked, and only downloaded then. A file it can read is drawn through WebGL into the fx
+  // canvas, exactly as the mirror; a Vimeo player, or a file it can't read, gets the effect's
+  // SVG filter.
   const fxButton = player?.querySelector('[data-player-fx]');
   const fxCanvas = project.querySelector('[data-project-fx]');
   let fx = null;
   let fxLoading = null;
-  // The sound that bends the glass, the same one the logo follows. Paused, it eases to still.
-  const fxLevel = createLevel();
-  let fxBins = null;
-  let fxFrame = -1;
-  const getLevel = () => {
-    // Once per frame, however many times it is asked.
-    const frame = Math.round(performance.now() / 8);
-    if (frame === fxFrame) return fxLevel.value;
-    fxFrame = frame;
-    const analyser = projectSound();
-    if (!analyser) return fxLevel.quiet();
-    if (fxBins?.length !== analyser.frequencyBinCount) fxBins = new Uint8Array(analyser.frequencyBinCount);
-    analyser.getByteFrequencyData(fxBins);
-    return fxLevel.update(spectrumEnergy(fxBins, analyser.context.sampleRate));
-  };
   if (fxButton) {
     fxButton.hidden = !isVideo;
     fxButton.setAttribute('aria-pressed', 'false');
   }
   // WebGL over a file, frame by frame. Switches to the filter for good if the picture
   // turns out to be unreadable.
-  const glassOver = (glass, file, makeFilter) => {
+  const sliceShiftOver = (shift, file, makeFilter) => {
     let raf = 0;
     let fallback = null;
     let placed = '';
-    // Over the picture only, not its black bars: the glass fills its canvas edge to edge,
+    // Over the picture only, not its black bars: the effect fills its canvas edge to edge,
     // so a canvas the size of the stage cropped the video and the framing jumped.
     const place = () => {
       if (!(fxCanvas instanceof HTMLElement)) return;
@@ -646,14 +645,14 @@ export function setUpProject() {
     const loop = () => {
       raf = document.hidden ? 0 : requestAnimationFrame(loop);
       place();
-      if (glass.draw(file, { level: getLevel(), time: performance.now() / 1000 })) {
+      if (shift.draw(file)) {
         if (file.videoWidth) project.setAttribute('data-fx', '');
         return;
       }
       cancelAnimationFrame(raf);
       raf = 0;
       project.removeAttribute('data-fx');
-      glass.destroy();
+      shift.destroy();
       fallback = makeFilter();
       fallback.start();
     };
@@ -678,7 +677,7 @@ export function setUpProject() {
       destroy() {
         this.stop();
         if (fallback) fallback.destroy();
-        else glass.destroy();
+        else shift.destroy();
       },
     };
   };
@@ -687,13 +686,13 @@ export function setUpProject() {
     const file = project.querySelector('[data-project-file]');
     const frame = file instanceof HTMLVideoElement ? file : project.querySelector('[data-project-vimeo]');
     if (!(frame instanceof HTMLElement)) return Promise.resolve(null);
-    fxLoading = import('./fluted-glass.js')
-      .then(({ createFlutedGlass, createFlutedGlassFilter }) => {
+    fxLoading = import('./slice-shift.js')
+      .then(({ createSliceShift, createSliceShiftFilter }) => {
         if (signal.aborted) return null;
-        const makeFilter = () => createFlutedGlassFilter(frame, { getLevel });
+        const makeFilter = () => createSliceShiftFilter(frame);
         const readable = file instanceof HTMLVideoElement && fxCanvas instanceof HTMLCanvasElement && file.dataset.logoCors !== 'failed';
-        const glass = readable ? createFlutedGlass(fxCanvas) : null;
-        fx = glass ? glassOver(glass, file, makeFilter) : makeFilter();
+        const shift = readable ? createSliceShift(fxCanvas) : null;
+        fx = shift ? sliceShiftOver(shift, file, makeFilter) : makeFilter();
         return fx;
       })
       .catch(() => null)
@@ -745,7 +744,7 @@ export function setUpProject() {
       seek.style.setProperty('--progress', `${ratio * 100}%`);
     }
     waveform?.setProgress(ratio);
-    time.textContent = formatTimecode(state.current);
+    time.textContent = formatPlayerTime(state.current, duration);
   };
 
   const mountPlayback = () => {
@@ -798,6 +797,17 @@ export function setUpProject() {
       wake();
       if (revealOnly || !playback) return;
       playback.toggle();
+    },
+    { signal },
+  );
+
+  // Phone: the play button at the start of the seek bar (Base.astro). Its icons follow the
+  // playback with the others (setPlayingMarks).
+  player?.querySelector('[data-player-play]')?.addEventListener(
+    'click',
+    () => {
+      wake();
+      playback?.toggle();
     },
     { signal },
   );
@@ -878,7 +888,7 @@ export function setUpProject() {
       const ratio = Number(seek.value) / 1000;
       seek.style.setProperty('--progress', `${ratio * 100}%`);
       waveform?.setProgress(ratio);
-      if (time) time.textContent = formatTimecode(ratio * duration);
+      if (time) time.textContent = formatPlayerTime(ratio * duration, duration);
       playback?.seek(ratio);
     },
     { signal },

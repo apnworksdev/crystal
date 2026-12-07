@@ -89,14 +89,21 @@ body[data-page='awards'] {
 }
 
 /* As on the studio's preview: the award's name at the far left and the year at the far right,
-   with the category and the work centred between them. Added by Claude for the client's
-   notes: restyle freely. */
+   with the category and the work centred between them. The name and the year sit on the
+   first line's baseline (the client's notes): all three start at the top of the entry, in
+   the same type, so a two-line middle never pulls them between its lines. Added by Claude:
+   restyle freely. */
 @media not ((max-width: 48rem) or ((max-height: 30rem) and (pointer: coarse))) {
   .award {
     min-height: var(--big-gap);
     display: flex;
     flex-direction: column;
-    justify-content: center;
+    justify-content: flex-start;
+  }
+
+  .award__year {
+    top: 0;
+    transform: none;
   }
 
   .award__text {
@@ -113,9 +120,8 @@ body[data-page='awards'] {
   .award__ceremony {
     position: absolute;
     z-index: 1;
-    top: 50%;
+    top: 0;
     left: 0;
-    transform: translateY(-50%);
   }
 }
 
@@ -156,6 +162,21 @@ body[data-page='awards'] {
 @media (max-width: 48rem), (max-height: 30rem) and (pointer: coarse) {
   .awards {
     font-size: var(--font-size-mono);
+  }
+
+  /* The whole entry centred, the year on its own line above it (the client's notes), so a
+     long credit wraps without ever reaching the year. */
+  .award {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .award__year {
+    position: static;
+    order: -1;
+    transform: none;
   }
 
   .award__text {

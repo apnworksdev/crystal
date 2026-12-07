@@ -335,6 +335,18 @@ export const DISPLAY_SMOOTH_RATE = 0.35 + (0.02 - 0.35) * 0.32;
 export const MIC_GAIN = 1.8;
 export const MIC_PREAMP = 16;
 
+/**
+ * The client's test for calmer loud passages: while a project video plays, each letter's
+ * sound-driven move away from the still word is multiplied by this just before it is drawn
+ * (a move of 12 becomes 9, the same way). Levels and timing are unchanged. 1 is the old feel.
+ */
+export const VIDEO_MOTION_SCALE = 0.75;
+
+/** The flexes moved `scale` of the way from the still word (FORCE_COMPRESSED_FLEX). */
+export function scaleFromRest(flexes, scale) {
+  return flexes.map((flex) => FORCE_COMPRESSED_FLEX + (flex - FORCE_COMPRESSED_FLEX) * scale);
+}
+
 // The header logo is a 96 × 24 block with the word 81.37 wide inside it, as the static logo.
 const BLOCK_RATIO = 4;
 const REST_SHARE = 81.37 / 95.37;

@@ -2,6 +2,8 @@
   --red: #FF0338;
   --white: #F7F7F7;
   --black: #201212;
+  /* Acetate: the hairlines of inactive Work List rows. */
+  --acetate: #C7C2C2;
   /* Behind a project's picture once it shows. --black stays the cover's colour. */
   --pure-black: #000;
 
@@ -44,17 +46,23 @@
   --transition-duration: 0.25s;
   --transition-timing-function: ease;
 
-  /* Opening motion: boxes grow on a long expo-out, their text fades in once the box is
-     under way, and boxes that open together start one after another. */
-  --ease-out: cubic-bezier(0.19, 1, 0.22, 1);
+  /* Motion. --ease-out is the site's one motion curve (the Crystal guidelines' curve): every
+     transition and every script reads it from here (scripts/motion.js), so changing this line
+     changes all motion. lib/easing.test.js fails if a copy appears anywhere else.
+     Opening: boxes grow over --grow-duration, their text fades in once the box is under way
+     (--text-delay), and boxes that open together start one after another. */
+  --ease-out: cubic-bezier(0.118, 0.085, 0, 1);
+  /* The share of a motion's length after which it has visually landed (98% of the way) on
+     --ease-out. Stylesheets wait this long before the next step; scripts work it out from the
+     curve. Change it with the curve: lib/easing.test.js says the right value if it is off. */
+  --ease-landed: 0.76;
   --grow-duration: 0.5s;
   --fade-duration: 0.3s;
-  --text-delay: 180ms;
+  --text-delay: 80ms;
   --stagger: 50ms;
-  /* Closing motion: the client's spec is the same curve and length as opening (the menu,
-     panels and filters open and close over 500ms on cubic-bezier(0.19, 1, 0.22, 1)).
-     Boxes that close together follow each other closely, so none waits empty. */
-  --ease-fold: cubic-bezier(0.19, 1, 0.22, 1);
+  /* Closing: the same curve and length as opening, as the client asks. Boxes that close
+     together follow each other closely, so none waits empty. */
+  --ease-fold: var(--ease-out);
   --fold-duration: 0.5s;
   --fold-stagger: 30ms;
 }

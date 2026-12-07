@@ -1,7 +1,7 @@
 /**
  * Where a picture of `width`×`height` shows inside a `boxWidth`×`boxHeight` box with
  * `object-fit: contain`: centred, whole, with bars above and below or at the sides.
- * The project player's »« glass is drawn over exactly this part, so its framing matches
+ * The project player's »« effect is drawn over exactly this part, so its framing matches
  * the letterboxed video. Zero sizes give the whole box.
  */
 export function containBox(boxWidth, boxHeight, width, height) {

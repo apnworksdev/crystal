@@ -23,9 +23,12 @@ body:has([data-reel]:not([hidden])) {
   height: 100dvh;
   padding: var(--margin);
   box-sizing: border-box;
-  /* Behaviour: the title's row is always one line tall. A title too long for the screen
-     takes a second line upwards, over the stack, so the cards never move. */
-  --reel-title-size: var(--font-size-huge);
+  /* Behaviour: the title's row is always one line tall. A second line (Crystal's
+     contribution, or a title too long for the screen) grows upwards over the foot of the
+     stack, so the cards never move. */
+  /* The client's test: the title 20% smaller than the brand on desktop. 1 is the old size. */
+  --reel-title-scale: 0.8;
+  --reel-title-size: calc(var(--font-size-huge) * var(--reel-title-scale));
   grid-template-rows: auto minmax(0, 1fr) calc(var(--reel-title-size) * 0.9);
 }
 
@@ -59,9 +62,27 @@ body:has([data-reel]:not([hidden])) {
   right: 0;
   bottom: 0;
   margin-inline: auto;
+  font-size: var(--reel-title-size);
   white-space: normal;
   text-overflow: clip;
   text-wrap: balance;
+}
+
+/* Title on the first line, Crystal's contribution ("Custom Music") on the second, which is
+   one line, cut with an ellipsis. Together they never take more than two lines (reel.js). */
+.project-reel__name,
+.project-reel__contribution {
+  display: block;
+}
+
+.project-reel__contribution {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.project-reel__contribution[hidden] {
+  display: none;
 }
 
 /* Behaviour: the words stay above the cards, which rise towards them on phone. */
@@ -185,6 +206,7 @@ body[data-work-view='list'] .project-reel {
 /* Phone: the header is docked at the bottom, so the words keep clear of it. */
 @media (max-width: 48rem), (max-height: 30rem) and (pointer: coarse) {
   .project-reel__stage {
+    --reel-title-scale: 1;
     padding-top: 10dvh;
     padding-bottom: calc(10dvh + var(--margin) + var(--height-bubble));
   }

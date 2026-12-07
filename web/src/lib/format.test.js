@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { creditRows, formatPrice, formatTimecode } from './format.js';
+import { buyHref, creditRows, formatPrice, formatPlayerTime } from './format.js';
+
+test('Buy emails the studio with the item in the subject', () => {
+  assert.equal(buyHref('hi@crystal.studio', 'Tour Tee'), 'mailto:hi@crystal.studio?subject=Merch%3A%20Tour%20Tee');
+  assert.equal(buyHref('', 'Tour Tee', 'https://shop.example/tee'), 'https://shop.example/tee');
+  assert.equal(buyHref(null, 'Tour Tee'), '');
+});
 
 test('a bare number gets a dollar sign', () => {
   assert.equal(formatPrice('15'), '$15');
@@ -33,9 +39,12 @@ test('credits split into a role and a name at the first colon', () => {
   assert.deepEqual(creditRows(undefined), []);
 });
 
-test('the timecode is HH:MM:SS:FF at 24 frames a second', () => {
-  assert.equal(formatTimecode(0), '00:00:00:00');
-  assert.equal(formatTimecode(61.5), '00:01:01:12');
-  assert.equal(formatTimecode(3725.99), '01:02:05:23');
-  assert.equal(formatTimecode(NaN), '00:00:00:00');
+test('the time is m:ss, with hours for a video an hour or longer', () => {
+  assert.equal(formatPlayerTime(0), '00:00');
+  assert.equal(formatPlayerTime(61.5), '01:01');
+  assert.equal(formatPlayerTime(599.9, 600), '09:59');
+  assert.equal(formatPlayerTime(3725.99), '1:02:05');
+  assert.equal(formatPlayerTime(65, 3600), '0:01:05');
+  assert.equal(formatPlayerTime(72), '01:12');
+  assert.equal(formatPlayerTime(NaN), '00:00');
 });

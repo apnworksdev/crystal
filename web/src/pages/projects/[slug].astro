@@ -16,7 +16,9 @@ if (!project) return Astro.rewrite('/404');
 const description = richTextToHtml(project.description);
 // "Role: Name" lines, shown as two columns (lib/format.js).
 const credits = creditRows(project.credits);
-const hasInfo = Boolean(description || credits.length);
+// Crystal's part ("Custom Music"): the line under the title when the details open.
+const contribution = project.contribution;
+const hasInfo = Boolean(contribution || description || credits.length);
 const media = project.mainMedia;
 const kind = media?.kind === 'video' || media?.kind === 'image' ? media.kind : 'empty';
 const poster = kind === 'image' ? media : media?.poster;
@@ -89,7 +91,7 @@ const poster = kind === 'image' ? media : media?.poster;
           />
         )
       }
-      {/* The »« button's fluted glass draws the video in here (fluted-glass.js). */}
+      {/* The »« button's slice shift draws the video in here (slice-shift.js). */}
       {kind === 'video' && media.source === 'file' && <canvas class="project__fx" data-project-fx aria-hidden="true"></canvas>}
       <div class="project__hit" data-project-hit></div>
     </div>
@@ -97,6 +99,7 @@ const poster = kind === 'image' ? media : media?.poster;
     {
       hasInfo && (
         <div class="project__info-source" data-project-info hidden>
+          {contribution && <p class="project__contribution">{contribution}</p>}
           {description && <div class="project__description rich-text" set:html={description} />}
           {credits.length > 0 && (
             <dl class="project__credits">

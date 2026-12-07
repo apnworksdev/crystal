@@ -1,7 +1,7 @@
 // Runs on the first load and again after each page transition.
 
 import { setUpArchive } from './archive.js';
-import { dismissAbout, leaveAbout, prepareSectionLeave, rememberHeaderRow, setUpHeader } from './header.js';
+import { dismissAbout, leaveAbout, prepareSectionLeave, rememberHeaderRow, setUpHeader, slideHeaderRow } from './header.js';
 import { startIntro, whenIntroDone } from './intro.js';
 import { setUpNews } from './news.js';
 import { setUpHeaderScroll } from './header-scroll.js';
@@ -154,6 +154,10 @@ let pageGeneration = 0;
 
 function finishPage() {
   setUpProduct();
+  // Once the page's own code has filled the header (a product's title, the Merch name), so
+  // the row's pieces slide straight to where they end up. Measured earlier, the x on a
+  // product slid the wrong way first. Before the archive, which waits on it (rowSettled).
+  slideHeaderRow();
   setUpProject();
   setUpArchive();
   playLeaveCover();
@@ -243,6 +247,63 @@ function go(href, routed) {
   else location.assign(href);
 }
 
+/* ---------- The next page, asked for at the click ----------
+
+   A click plays its leave motion (the menu folding, the content fading) before the router is
+   told to change page, and the router only then starts loading the next one: on a phone that
+   wait read as a delay. So the page is asked for as the link is clicked, and loads during the
+   motion. When the router asks for it (astro:before-preparation), it gets this copy; anything
+   unusual (a redirect, not a page, a failed request, a page without the router) goes back to
+   the router's own loader. */
+let early = null;
+
+function fetchEarly(href) {
+  early?.controller.abort();
+  const url = new URL(href, location.href);
+  const controller = new AbortController();
+  const page = fetch(url, { signal: controller.signal })
+    .then(async (response) => {
+      const mediaType = (response.headers.get('content-type') ?? '').split(';', 1)[0].trim();
+      if (!response.ok || response.redirected || (mediaType !== 'text/html' && mediaType !== 'application/xhtml+xml')) {
+        return null;
+      }
+      return { html: await response.text(), mediaType };
+    })
+    .catch(() => null);
+  early = { url, controller, page };
+}
+
+/** The new page's stylesheets that this one lacks, loading, as the router's own loader does. */
+function preloadStyles(newDocument) {
+  return [...newDocument.querySelectorAll('head link[rel=stylesheet]')]
+    .filter((link) => !document.querySelector(`link[rel=stylesheet][href="${link.getAttribute('href')}"]`))
+    .map(
+      (link) =>
+        new Promise((resolve) => {
+          const preload = document.createElement('link');
+          preload.rel = 'preload';
+          preload.as = 'style';
+          preload.href = link.getAttribute('href');
+          preload.addEventListener('load', resolve);
+          preload.addEventListener('error', resolve);
+          document.head.append(preload);
+        }),
+    );
+}
+
+/** Gives the router the page fetched at the click, or falls back to its own loader (`load`). */
+async function loadEarly(event, ahead, load) {
+  const page = await ahead.page;
+  if (event.signal.aborted) return;
+  if (!page) return load();
+  const newDocument = new DOMParser().parseFromString(page.html, page.mediaType);
+  // As the router does: the parser keeps noscript contents as markup.
+  newDocument.querySelectorAll('noscript').forEach((element) => element.remove());
+  if (!newDocument.querySelector('[name="astro-view-transitions-enabled"]')) return load();
+  event.newDocument = newDocument;
+  await Promise.all(preloadStyles(newDocument));
+}
+
 function sameAddress(href, url) {
   try {
     const target = new URL(href, location.href);
@@ -299,6 +360,7 @@ document.addEventListener('click', (event) => {
     if (!source) return;
 
     event.preventDefault();
+    if (routed) fetchEarly(href);
     // The cover takes over the whole screen: nothing else may start a page change now.
     const turn = ++navTurn;
     commit();
@@ -325,6 +387,7 @@ document.addEventListener('click', (event) => {
     return;
   }
   event.preventDefault();
+  if (routed) fetchEarly(href);
   const turn = ++navTurn;
   // About folds away first, then the header changes section as usual.
   const header = leaveAbout()
@@ -345,6 +408,10 @@ document.addEventListener('astro:before-preparation', (event) => {
   // still growing, must not follow it with its own page change.
   const own = Boolean(ownHref) && sameAddress(ownHref, event.to);
   ownHref = '';
+  // The page this click already asked for (fetchEarly). Back and forward never use it.
+  const ahead = own && early && sameAddress(early.url.href, event.to) ? early : null;
+  if (!ahead) early?.controller.abort();
+  early = null;
   if (!own) navTurn += 1;
   // A cover marked for a project that is no longer where this goes (back pressed as it grew).
   if (enterPending() && !projectSlug(event.to.pathname)) clearEnterCover();
@@ -352,14 +419,18 @@ document.addEventListener('astro:before-preparation', (event) => {
   const clicked = headerLeft;
   headerLeft = false;
   fadeIn = !cover && !reducedMotion.matches && !handoffLeave();
-  if (cover) return;
   const load = event.loader;
+  if (cover) {
+    // A project's cover has already landed: only the page itself is left to load.
+    if (ahead) event.loader = () => loadEarly(event, ahead, load);
+    return;
+  }
   // Back and forward skip the click handler, so the header plays its leave motion here.
   const header = clicked ? Promise.resolve() : leaveProduct(event.to.pathname).then(() =>
         prepareSectionLeave(event.to.pathname, event.from.pathname),
       );
   event.loader = async () => {
-    await Promise.all([load(), header, fadeContentOut(), fadePlayerOut()]);
+    await Promise.all([ahead ? loadEarly(event, ahead, load) : load(), header, fadeContentOut(), fadePlayerOut()]);
   };
 });
 

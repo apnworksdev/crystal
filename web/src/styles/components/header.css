@@ -18,11 +18,16 @@
 }
 
 /* Behaviour: when the header runs past the screen it can be moved sideways
-   (header-scroll.js sets --header-shift). Nothing moves while it fits. */
+   (header-scroll.js sets --header-shift and data-header-shifted). Nothing moves while it
+   fits. Only set while shifted: any translate, even 0, would make the header the frame of
+   the fixed pieces inside it (the phone player's title tab). */
 .site-header {
-  translate: calc(-1 * var(--header-shift, 0px)) 0;
   /* Sideways finger moves on the header go to the script; vertical ones stay the browser's. */
   touch-action: pan-y;
+}
+
+.site-header[data-header-shifted] {
+  translate: calc(-1 * var(--header-shift, 0px)) 0;
 }
 
 /* The header animates itself. The router's snapshot otherwise hides it for a frame. */
@@ -278,17 +283,20 @@ body:has([data-merch-reel]) .site-header:not([data-about]) .site-header__toggle 
   white-space: nowrap;
 }
 
-/* Price and Buy are bubbles like the header: the price filled, Buy outlined. */
-.site-header__price,
+/* The price is plain text beside the product name, inside its bubble (the client's notes);
+   Buy, on the row under it, is the one button, outlined. */
+.site-header__price {
+  margin-left: var(--inline-gap);
+}
+
+.site-header__price:empty {
+  display: none;
+}
+
 .site-header__buy {
   display: flex;
   align-items: center;
   padding-inline: var(--inline-gap);
-}
-
-.site-header__price {
-  background: var(--foreground-color);
-  color: var(--background-color);
 }
 
 .site-header__buy {
@@ -373,7 +381,7 @@ body[data-page='product'] .site-header[data-product-morph]:not([data-about]) .si
   --bubble: 1;
 }
 
-/* Opening and closing the menu use the shared expo-out motion. Closed section swaps keep
+/* Opening and closing the menu use the shared motion (--ease-out). Closed section swaps keep
    the short one above, because the next page has to paint them settled. */
 .site-header[data-open] .site-header__link {
   transition:
@@ -421,6 +429,7 @@ body[data-page='product'] .site-header[data-product-morph]:not([data-about]) .si
 
 .site-header__toggle[aria-expanded='true'] svg {
   rotate: 45deg;
+  scale: 1.1;
 }
 
 .site-header[data-open] .site-header__nav {
@@ -469,7 +478,14 @@ body[data-page='product'] .site-header[data-product-morph]:not([data-about]) .si
   display: none;
 }
 
+/* Phone only (project.css): the + on the title tab and the play button in the bar. */
+.site-header__name-plus,
+.site-header__play {
+  display: none;
+}
+
 .site-header__name-text[hidden],
+.site-header__play[hidden],
 .site-header__seek[hidden],
 .site-header__time[hidden],
 .site-header__info[hidden],
@@ -498,14 +514,23 @@ body[data-page='product'] .site-header[data-product-morph]:not([data-about]) .si
   height: var(--height-bubble);
 }
 
+/* As wide as the x it draws (21px), like the studio's controls. */
+.site-header__info-close {
+  width: 21px;
+}
+
 .site-header__close svg {
   width: 24px;
   height: 24px;
+  /* As big as the menu's x (the toggle's scale). */
+  scale: 1.1;
 }
 
 .site-header__info-close svg {
   width: 21px;
   height: 24px;
+  /* As big as the menu's x (the toggle's scale). */
+  scale: 1.1;
 }
 
 .site-header__seek {
@@ -702,8 +727,13 @@ body[data-page='project'] .site-header__info-close[hidden] {
   display: none;
 }
 
+/* Crystal's contribution, the line under the title, before the description. */
+body[data-page='project'] .site-header__info .project__contribution {
+  margin: 0;
+}
+
 /* Credits sit at the bottom of the panel in two columns: the roles, then the names lined
-   up after the longest role (as in the design). */
+   up after the longest role (as in the design), in white monospace on the red. */
 body[data-page='project'] .site-header__info .project__credits {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
@@ -744,6 +774,12 @@ body[data-page='project'] .site-header__slot {
 body[data-page='project'] .site-header__slot-icon {
   position: relative;
   top: -1px;
+}
+
+/* The scrubber keeps room of its own (the client's spec): a long title is cut with an
+   ellipsis before the bar gets shorter than this. The full title is in the details. */
+body[data-page='project'] .site-header__seek {
+  min-width: min(10rem, 20vw);
 }
 
 /* Open info sits over the title slot; keep the following controls clear of it. */
@@ -997,9 +1033,22 @@ body[data-page='archive'] .site-header.is-archive-open:not([data-archive-tweenin
 /* Phone, and phones turned sideways. The wordmark shrinks to its c. Closed, the
    header is c and +, with no section bubble. Open, the links stack in a column
    that starts on the header row and covers the +, so nothing else on the row
-   moves. Home, the Work reel, merch and product pages dock the header at the
-   bottom, and their column grows upward. The Work list docks it at the top. */
+   moves. Home, Work (the stack and the list), merch and product pages dock the
+   header at the bottom, and their column grows upward. */
 @media (max-width: 48rem), (max-height: 30rem) and (pointer: coarse) {
+
+  /* Phone: the x is as narrow as on desktop, but a tap a little under it still lands on it
+     (the client keeps the larger tap area on mobile). The window clips anything above or to
+     its right, so the extra room is the window's empty inset under the head. */
+  .site-header__info-close {
+    position: relative;
+  }
+
+  .site-header__info-close::after {
+    content: '';
+    position: absolute;
+    inset: 0 0 -10px;
+  }
   .site-header {
     --row: calc(var(--height-bubble) + var(--small-gap));
     --dock-below: 0px;
@@ -1069,6 +1118,11 @@ body[data-page='archive'] .site-header.is-archive-open:not([data-archive-tweenin
   .site-header[data-open] .site-header__links .site-header__link,
   .site-header[data-open] .site-header__links .site-header__link[aria-current='page'] {
     --order: var(--i, 0);
+    /* Behaviour (the client's notes): each label keeps its final inset from the box's left
+       edge while the box grows and folds, instead of riding the centre of a growing box
+       and sliding away from the x. Every row, About and Merch included, the same. */
+    justify-content: flex-start;
+    padding-inline: var(--gap) 0;
     width: calc(var(--full, 0px) * var(--bubble));
     height: calc(var(--height-bubble) * var(--bubble));
     color: var(--background-color);
@@ -1093,11 +1147,11 @@ body[data-page='archive'] .site-header.is-archive-open:not([data-archive-tweenin
     transition-delay: var(--close-delay), var(--close-delay), 0s, 0s, var(--close-delay);
   }
 
-  body:is(:has([data-roulette]), :has([data-merch-reel]), [data-page='product'], :not([data-work-view='list']):has([data-reel])) .site-header[data-open] .site-header__links .site-header__link {
+  body:is(:has([data-roulette]), :has([data-merch-reel]), [data-page='product'], :has([data-reel])) .site-header[data-open] .site-header__links .site-header__link {
     --order: calc(4 - var(--i, 0));
   }
 
-  body:is(:has([data-roulette]), :has([data-merch-reel]), [data-page='product'], :not([data-work-view='list']):has([data-reel])) .site-header[data-closing] .site-header__links .site-header__link {
+  body:is(:has([data-roulette]), :has([data-merch-reel]), [data-page='product'], :has([data-reel])) .site-header[data-closing] .site-header__links .site-header__link {
     --order: var(--i, 0);
     --close-delay: calc(var(--order) * var(--fold-stagger));
     transition-delay: var(--close-delay), var(--close-delay), 0s, 0s, var(--close-delay);
@@ -1205,7 +1259,7 @@ body[data-page='archive'] .site-header.is-archive-open:not([data-archive-tweenin
     max-width: calc(100vw - var(--margin) * 2 - var(--height-bubble) * 2 - var(--small-gap) * 2);
   }
 
-  body:is(:has([data-roulette]), :has([data-merch-reel]), [data-page='product'], :not([data-work-view='list']):has([data-reel])) .site-header:not([data-about]) {
+  body:is(:has([data-roulette]), :has([data-merch-reel]), [data-page='product'], :has([data-reel])) .site-header:not([data-about]) {
     /* header.js sets --footer-push as the footer comes up, until the header reaches the middle.
        --header-y is kept so pieces that hang elsewhere on screen can measure from it. */
     --header-y: max(50dvh, calc(100dvh - var(--margin) - var(--height-bubble) / 2 - var(--dock-below) - var(--footer-push, 0px)));
@@ -1243,13 +1297,9 @@ body[data-page='archive'] .site-header.is-archive-open:not([data-archive-tweenin
     padding-top: var(--gap);
   }
 
-  body:is(:has([data-roulette]), :has([data-merch-reel]), [data-page='product'], :not([data-work-view='list']):has([data-reel])) .site-header .site-header__nav {
+  body:is(:has([data-roulette]), :has([data-merch-reel]), [data-page='product'], :has([data-reel])) .site-header .site-header__nav {
     top: auto;
     bottom: 0;
-  }
-
-  body[data-work-view='list']:has([data-work-list]) .site-header:not([data-about]) {
-    top: calc(var(--margin) + var(--height-bubble) / 2);
   }
 
   /* Archive: the column bar keeps only the title and the brand. */

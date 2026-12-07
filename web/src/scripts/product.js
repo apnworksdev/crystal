@@ -5,11 +5,10 @@
 // grows that bubble from "Merch" to the title, and leaving shrinks it back before the page changes.
 
 import { showHeaderProjectAtOnce } from './header.js';
+import { landedMs, uiEasing } from './motion.js';
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-// The shared expo-out (--ease-out).
-const EASING = 'cubic-bezier(0.19, 1, 0.22, 1)';
-// Phone fades: an even curve (--ease-fold). On the expo-out they were nearly done in the
+// Phone fades: an even curve. On the old expo-out they were nearly done in the
 // first frame, so the title, price and Buy seemed to vanish and pop back.
 const FADE_EASING = 'cubic-bezier(0.4, 0, 0.2, 1)';
 const FADE_OUT_MS = 300;
@@ -37,6 +36,8 @@ function parts() {
   return {
     source: document.querySelector('[data-product-source]'),
     title: document.querySelector('[data-product-title]'),
+    // The name and, beside it as plain text, the price: both inside the title's bubble.
+    name: document.querySelector('[data-product-name]'),
     buy: document.querySelector('[data-product-buy]'),
     price: document.querySelector('[data-product-price]'),
     link: document.querySelector('[data-product-link]'),
@@ -61,8 +62,8 @@ function shown(element) {
   return !element.hidden && getComputedStyle(element).display !== 'none';
 }
 
-function clear({ title, buy, price, link, label }) {
-  title.textContent = '';
+function clear({ title, name, buy, price, link, label }) {
+  if (name) name.textContent = '';
   title.hidden = true;
   price.textContent = '';
   link.removeAttribute('href');
@@ -70,18 +71,18 @@ function clear({ title, buy, price, link, label }) {
   buy.hidden = true;
 }
 
-/** Grows the bubble from the Merch link to the title, and fades in the price row. */
+/** Grows the bubble from the Merch link to the title, and fades in Buy. */
 function growIn(title, buy) {
   if (reducedMotion.matches || !shown(title)) return;
   const from = merchWidth(title);
   const to = title.getBoundingClientRect().width;
   const ms = motionMs();
   if (from > 1 && Math.abs(to - from) > 1) {
-    title.animate([{ width: `${from}px` }, { width: `${to}px` }], { duration: ms, easing: EASING });
+    title.animate([{ width: `${from}px` }, { width: `${to}px` }], { duration: ms, easing: uiEasing() });
   }
   title.animate([{ color: 'transparent' }, { color: 'transparent', offset: 0.36 }, {}], { duration: ms });
   if (shown(buy)) {
-    buy.animate([{ opacity: 0 }, { opacity: 0, offset: 0.36 }, { opacity: 1 }], { duration: ms, easing: EASING });
+    buy.animate([{ opacity: 0 }, { opacity: 0, offset: 0.36 }, { opacity: 1 }], { duration: ms, easing: uiEasing() });
   }
 }
 
@@ -90,14 +91,19 @@ function slideIn(title, buy, fromLeft) {
   const ms = motionMs();
   const dx = fromLeft - title.getBoundingClientRect().left;
   const merch = title.parentElement?.querySelector(':scope > .site-header__link');
-  title.animate([{ transform: `translateX(${dx}px)` }, { transform: 'none' }], { duration: ms, easing: EASING });
+  title.animate([{ transform: `translateX(${dx}px)` }, { transform: 'none' }], { duration: ms, easing: uiEasing() });
+  // Merch's name has no price: it fades in beside the name once it has slid on.
+  title.querySelector('[data-product-price]')?.animate([{ opacity: 0 }, { opacity: 0, offset: 0.36 }, { opacity: 1 }], {
+    duration: ms,
+    easing: uiEasing(),
+  });
   // The tab stays under the sliding title and fades, instead of vanishing at once.
   merch?.animate([{ visibility: 'visible', opacity: 1 }, { visibility: 'visible', opacity: 0 }], {
     duration: ms * 0.6,
-    easing: EASING,
+    easing: uiEasing(),
   });
   if (shown(buy)) {
-    buy.animate([{ opacity: 0 }, { opacity: 0, offset: 0.36 }, { opacity: 1 }], { duration: ms, easing: EASING });
+    buy.animate([{ opacity: 0 }, { opacity: 0, offset: 0.36 }, { opacity: 1 }], { duration: ms, easing: uiEasing() });
   }
 }
 
@@ -147,7 +153,7 @@ export function productMenuOpening(header) {
   const merch = title.parentElement?.querySelector(':scope > .site-header__link');
   const to = parseFloat(merch?.style.getPropertyValue('--full')) || merchWidth(title);
   const ms = motionMs();
-  const options = { duration: ms, easing: EASING, fill: 'forwards' };
+  const options = { duration: ms, easing: uiEasing(), fill: 'forwards' };
   const animations = [
     title.animate([{ color: 'transparent' }, { color: 'transparent' }], options),
     title.animate([{ width: `${from}px` }, { width: `${to}px` }], options),
@@ -192,17 +198,19 @@ export function leaveProduct(destination = '') {
   if (destination.replace(/\/+$/, '') === '/merch' && merch) {
     const ms = motionMs();
     const dx = merch.getBoundingClientRect().right + 1 - title.getBoundingClientRect().left;
-    const options = { duration: ms, easing: EASING, fill: 'forwards' };
+    const options = { duration: ms, easing: uiEasing(), fill: 'forwards' };
     const animations = [
       title.animate([{ transform: 'none' }, { transform: `translateX(${dx}px)` }], options),
       merch.animate([{ visibility: 'visible', opacity: 0 }, { visibility: 'visible', opacity: 1 }], options),
     ];
     if (shown(buy)) animations.push(buy.animate([{ opacity: 1 }, { opacity: 0 }], { ...options, duration: ms * 0.6 }));
-    showHeaderProjectAtOnce(title.textContent);
+    const price = title.querySelector('[data-product-price]');
+    if (price) animations.push(price.animate([{ opacity: 1 }, { opacity: 0 }], { ...options, duration: ms * 0.6 }));
+    showHeaderProjectAtOnce(title.querySelector('[data-product-name]')?.textContent ?? title.textContent);
     // Held there until Merch shows the name (setUpProduct), so the row never empties.
     handBack = animations;
     const finished = Promise.all(animations.map((animation) => animation.finished.catch(() => {})));
-    const timeout = new Promise((resolve) => window.setTimeout(resolve, ms * 0.56 + 80));
+    const timeout = new Promise((resolve) => window.setTimeout(resolve, landedMs(ms) + 80));
     leaving = Promise.race([finished, timeout]).then(() => {
       leaving = null;
     });
@@ -211,9 +219,9 @@ export function leaveProduct(destination = '') {
 
   const from = title.getBoundingClientRect().width;
   const to = merchWidth(title);
-  // The page may change once the shrink has visually landed on the expo-out curve.
-  const ms = motionMs() * 0.56;
-  const options = { duration: motionMs(), easing: EASING, fill: 'forwards' };
+  // The page may change once the shrink has visually landed on the site's curve.
+  const ms = landedMs(motionMs());
+  const options = { duration: motionMs(), easing: uiEasing(), fill: 'forwards' };
   const animations = [title.animate([{ color: 'transparent' }, { color: 'transparent' }], options)];
   if (to > 1) animations.push(title.animate([{ width: `${from}px` }, { width: `${to}px` }], options));
   if (shown(buy)) animations.push(buy.animate([{ opacity: 1 }, { opacity: 0 }], options));
@@ -245,11 +253,17 @@ export function setUpProduct() {
 
   const arriving = title.hidden;
   const name = source.dataset.title || '';
-  title.textContent = name;
+  if (all.name) all.name.textContent = name;
+  else title.textContent = name;
   title.hidden = false;
   price.textContent = source.dataset.price || '';
-  link.href = source.dataset.url || '#';
-  if (label) label.textContent = ` ${name} (opens in a new tab)`;
+  // An email to the studio about the item; a shop link only when the site has no email.
+  const href = source.dataset.url || '#';
+  const email = href.startsWith('mailto:');
+  link.href = href;
+  if (email) link.removeAttribute('target');
+  else link.target = '_blank';
+  if (label) label.textContent = email ? ` ${name} by email` : ` ${name} (opens in a new tab)`;
   buy.hidden = false;
   const from = merchName;
   merchName = null;

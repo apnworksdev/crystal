@@ -74,8 +74,11 @@ export function cardStackStyle(depth, reducedMotion = false, count = Infinity) {
 // loop eases toward it, so a burst of fast scrolling only moves the target further.
 
 /**
- * One frame of easing from `from` toward `to`, `elapsed` milliseconds long. Following a
- * target that stands still, it traces the shared expo-out (--ease-out) over `duration`.
+ * One frame of easing from `from` toward `to`, `elapsed` milliseconds long: it closes the
+ * same share of the gap in every equal slice of time, settling over about `duration`. This is
+ * the one motion that does not use --ease-out: it follows a target that keeps moving under the
+ * finger or wheel, and only a curve with no memory can pick up a new target mid-way without a
+ * jolt. A fixed curve like --ease-out would restart, slow, on every scroll tick.
  */
 export function follow(from, to, elapsed, duration) {
   if (!(duration > 0) || !(elapsed > 0)) return elapsed > 0 ? to : from;

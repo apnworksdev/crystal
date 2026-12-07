@@ -77,26 +77,28 @@ const hasNews = news.length > 0;
             </svg>
           </button>
         </div>
-        <ul class="team__list">
+        {/* Each portrait shows the name (16px) over it on hover, keyboard focus or a tap, with the
+            member's details under it. */}
+        <ul class="team__list" data-team-list>
           {team.map((member, index) => (
             <li class="team-member">
-              <p class="team-member__name">{member.name}</p>
-              {member.image && (
-                <div class="team-member__image" tabindex={member.position || member.description || member.favouriteTrack ? '0' : undefined}>
-                  <Media media={member.image} sizes="180px" eager={index < 6} />
-                  {(member.position || member.description || member.favouriteTrack) && (
-                    <div class="team-member__card">
-                      {member.position && <p class="team-member__position">{member.position}</p>}
-                      {member.description && <p class="team-member__description">{member.description}</p>}
-                      {member.favouriteTrack && (
-                        <p class="team-member__track">
-                          <span class="team-member__track-label">Her favorite track</span>
-                          {member.favouriteTrack}
-                        </p>
-                      )}
-                    </div>
-                  )}
+              {member.image ? (
+                <div class="team-member__image" tabindex="0">
+                  <Media media={member.image} sizes="(max-width: 48rem) 90vw, 180px" eager={index < 6} />
+                  <div class="team-member__card">
+                    <p class="team-member__name">{member.name}</p>
+                    {member.position && <p class="team-member__position">{member.position}</p>}
+                    {member.description && <p class="team-member__description">{member.description}</p>}
+                    {member.favouriteTrack && (
+                      <p class="team-member__track">
+                        <span class="team-member__track-label">Her favorite track</span>
+                        {member.favouriteTrack}
+                      </p>
+                    )}
+                  </div>
                 </div>
+              ) : (
+                <p class="team-member__name">{member.name}</p>
               )}
             </li>
           ))}
@@ -104,4 +106,6 @@ const hasNews = news.length > 0;
       </div>
     )
   }
+  {/* The thin white line beside the team while there are more people below (scroll-line.js). */}
+  {team.length > 0 && <span class="team__scroll" data-team-scroll aria-hidden="true" hidden></span>}
 </div>

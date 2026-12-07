@@ -2,8 +2,8 @@
 import { stegaClean } from '@sanity/client/stega';
 import ProductStrip from '../../components/ProductStrip.astro';
 import Base from '../../layouts/Base.astro';
-import { getProduct, getProducts } from '../../lib/content.js';
-import { formatPrice } from '../../lib/format.js';
+import { getProduct, getProducts, getSettings } from '../../lib/content.js';
+import { buyHref, formatPrice } from '../../lib/format.js';
 
 export async function getStaticPaths() {
   return (await getProducts()).map(({ slug }) => ({ params: { slug } }));
@@ -17,7 +17,9 @@ const products = await getProducts();
 
 const title = stegaClean(product.title);
 const price = formatPrice(stegaClean(product.price));
-const url = stegaClean(product.url);
+// Buy opens an email to the studio about this item (lib/format.js).
+const settings = await getSettings();
+const url = buyHref(stegaClean(settings.email), title, stegaClean(product.url));
 ---
 
 <Base title={title} product>

@@ -13,6 +13,7 @@
 // product was. The others slide in from beyond the edges while the pile melts away behind.
 // Going back to Merch plays it in reverse, and the pile is in place for the merch page.
 
+import { uiEase } from './motion.js';
 import { follow, loopOffset, openPileStyle, spring, throwTo } from '../lib/card-stack.js';
 import { checkHandoff, handOff, handoffLeave, takeHandoff } from './handoff.js';
 import { closeNav } from './header.js';
@@ -72,12 +73,11 @@ let leaving = false;
 // Leaving for Merch: called once the pictures have landed where the pile takes over.
 let landed = null;
 let duration = 500;
-const easeOut = (t) => (t >= 1 ? 1 : 1 - 2 ** (-10 * t));
 
-/** The spring that settles a throw: about as long as the shared expo-out to come to rest. */
+/** The spring that settles a throw: about as long as the site's curve takes to come to rest. */
 const springOmega = () => 9.2 / duration;
 
-/** --grow-duration in milliseconds: the shared expo-out. */
+/** --grow-duration in milliseconds, for the site's curve. */
 function motionMs() {
   const ms = root ? parseFloat(getComputedStyle(root).getPropertyValue('--grow-duration')) * 1000 : NaN;
   return Number.isFinite(ms) && ms > 0 ? ms : 500;
@@ -153,7 +153,7 @@ function tick(now) {
 
   if (open !== openTo) {
     const t = reducedMotion.matches ? 1 : (now - openStart) / duration;
-    open = t >= 1 ? openTo : openFrom + (openTo - openFrom) * easeOut(Math.max(0, t));
+    open = t >= 1 ? openTo : openFrom + (openTo - openFrom) * uiEase(Math.max(0, t));
     openEven = t >= 1 ? openTo : evenFrom + (openTo - evenFrom) * Math.max(0, t);
   }
 
@@ -180,7 +180,7 @@ function snapSoon() {
   }, SNAP_MS);
 }
 
-/** Opens (1) or closes (0) the product over the pile, on the shared expo-out. */
+/** Opens (1) or closes (0) the product over the pile, on the site's curve. */
 function animateOpen(value) {
   openFrom = open;
   evenFrom = openEven;

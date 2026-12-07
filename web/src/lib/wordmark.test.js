@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   FORCE_COMPRESSED_FLEX,
+  scaleFromRest,
   WORD,
   bandFor,
   conserveTotalWidth,
@@ -63,4 +64,10 @@ test('with an inner share the word fills that share of the box', () => {
 test('letter paths blend between both shapes', () => {
   assert.match(letterPath('C', 0), /^M45\.257/);
   assert.notEqual(letterPath('R', 0), letterPath('R', 1));
+});
+
+test('the video motion scale moves each letter that share of its way from rest', () => {
+  const [moved, still] = scaleFromRest([FORCE_COMPRESSED_FLEX + 0.4, FORCE_COMPRESSED_FLEX], 0.75);
+  assert.ok(Math.abs(moved - (FORCE_COMPRESSED_FLEX + 0.3)) < 1e-9);
+  assert.equal(still, FORCE_COMPRESSED_FLEX);
 });
