@@ -12,7 +12,7 @@ import {
   stackTop,
   wrapIndex,
 } from '../lib/work-stack.js';
-import { leaveSlug } from './cover.js';
+import { leftSlug } from './cover.js';
 import { closeNav } from './header.js';
 
 const phoneQuery = matchMedia('(max-width: 48rem), (max-height: 30rem) and (pointer: coarse)');
@@ -318,7 +318,7 @@ export function setUpReel() {
   cards = [...root.querySelectorAll('[data-reel-card]')];
 
   // Back from a project: its card is in front, so the black can shrink onto it.
-  const back = leaveSlug();
+  const back = leftSlug();
   const from = back ? cards.findIndex((card) => card.dataset.slug === back) : -1;
   position = target = Math.max(0, from);
 

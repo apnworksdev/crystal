@@ -7,7 +7,7 @@
 // A single click goes home as usual once the wait is over.
 // The count lives in sessionStorage, so it survives full page loads in preview mode.
 
-import { closeNav } from './header.js';
+import { closeNav, leaveAbout } from './header.js';
 import { layout } from '../lib/wordmark.js';
 import { REST_FLEXES, paintWord } from './wordmark.js';
 
@@ -298,7 +298,10 @@ document.addEventListener(
     // Home: there is nowhere to go, but the click still closes an open menu, as it does
     // when it leads home from another page.
     if (onHome()) {
-      if (count === 1) closeNav();
+      if (count === 1) {
+        closeNav();
+        leaveAbout();
+      }
       return;
     }
 
@@ -312,6 +315,17 @@ document.addEventListener(
         logo.removeAttribute(PASS);
       }
     }, DECIDE_MS);
+  },
+  true,
+);
+
+// A click on another link or button while the logo waits for a second click wins: the logo no longer
+// leads home after it (a click on Archive right after the logo landed on Home).
+document.addEventListener(
+  'click',
+  (event) => {
+    const target = event.target.closest?.('a[href], button');
+    if (target && !target.closest('.site-header__logo')) window.clearTimeout(goHome);
   },
   true,
 );

@@ -132,7 +132,8 @@ const toProject = async (project) => ({
   categories: project.categories ?? [],
   description: project.description ?? [],
   credits: project.credits ?? [],
-  thumbnail: await toMedia(project.thumbnail?.kind ? project.thumbnail : project.mainMedia),
+  // A thumbnail with its kind chosen but nothing uploaded falls back to the main media too.
+  thumbnail: (project.thumbnail?.kind && (await toMedia(project.thumbnail))) || (await toMedia(project.mainMedia)),
   mainMedia: await toMedia(project.mainMedia),
 });
 
@@ -163,8 +164,13 @@ const TRANSFORMS = {
           })
           .filter((item) => item.title && item.blocks.length)
       : [];
+    // Only the name and the search description fall back to the samples. An empty email or
+    // social list stays empty: the samples (hello@example.com, generic links) must never
+    // reach the live site. FooterLinks and Buy leave out what is missing.
     return {
-      ...placeholders.settings,
+      title: placeholders.settings.title,
+      description: placeholders.settings.description,
+      links: [],
       ...rest,
       news: items.length ? items : null,
       isPlaceholder: false,

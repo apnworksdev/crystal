@@ -3,7 +3,7 @@
 // wider picture shrinks further so it stays smaller than the centre.
 
 import EmblaCarousel from 'embla-carousel';
-import { leaveSlug } from './cover.js';
+import { leaveSlug, leftSlug } from './cover.js';
 import { closeNav, setHeaderProject } from './header.js';
 
 // Embla's duration is a physics constant, not milliseconds: lower is quicker.
@@ -609,7 +609,8 @@ export function setUpRoulette() {
   fillRow(viewport);
   // Back from a project: that project is in front, so the black can shrink onto it
   // (cover.js), instead of the row starting over at the first one.
-  const back = leaveSlug();
+  // leftSlug: also after a full page load (preview mode), where no cover is marked.
+  const back = leaveSlug() || leftSlug();
   const backIndex = back
     ? [...viewport.querySelectorAll('.project-roulette__slide')].findIndex((slide) => slide.dataset.slug === back)
     : -1;

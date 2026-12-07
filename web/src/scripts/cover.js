@@ -22,6 +22,9 @@ const HANDOFF_MS = 300;
 const HOLD_MAX_MS = 2200;
 const ENTER_KEY = 'crystal-cover-enter';
 const LEAVE_KEY = 'crystal-cover-leave';
+// The project just closed, with or without the cover: Work opens on it (reel.js, work.js).
+// Unlike LEAVE_KEY it is also set in preview mode, whose full page loads have no cover.
+const LEFT_KEY = 'crystal-left-project';
 const ORIGIN_KEY = 'crystal-cover-origin';
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -291,6 +294,33 @@ export function markLeave(slug) {
     sessionStorage.setItem(LEAVE_KEY, slug);
   } catch {
     // The page still changes. It just will not shrink the black.
+  }
+}
+
+/** Remember the project being closed, so the next page can open on it. */
+export function markLeft(slug) {
+  try {
+    sessionStorage.setItem(LEFT_KEY, slug);
+  } catch {
+    // Work then opens at its start.
+  }
+}
+
+/** The project just closed, until the page that follows has set itself up. */
+export function leftSlug() {
+  try {
+    return sessionStorage.getItem(LEFT_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+/** Called once a page has set itself up: only the page right after a project opens on it. */
+export function clearLeft() {
+  try {
+    sessionStorage.removeItem(LEFT_KEY);
+  } catch {
+    // Nothing kept, then.
   }
 }
 

@@ -5,7 +5,7 @@ import { containBox } from '../lib/fit.js';
 import { landedMs, uiEasing } from './motion.js';
 import { prefetch } from 'astro:prefetch';
 import { navigate } from 'astro:transitions/client';
-import { leaveCoverShrink, markLeave, takeEnterCover } from './cover.js';
+import { leaveCoverShrink, markLeave, markLeft, takeEnterCover } from './cover.js';
 import { closeNav } from './header.js';
 import { headerFlip } from './header-flip.js';
 import { whenIntroDone } from './intro.js';
@@ -167,6 +167,18 @@ function slideHeader() {
   // start pose, and the player can still be opening: without this it flashed back to the
   // middle for a frame before clear() ran.
   header.style.transform = rest;
+  // On a project page the rest pose is no move at all, so it goes the moment the move ends,
+  // not after the player has opened: any transform left on the header, even at 0, makes it
+  // the frame of the phone's fixed title tab, which then showed on the bar (AGENTS.md).
+  if (!rest.includes('translateY')) {
+    animation.finished
+      .then(() => {
+        if (slide !== headerSlide) return;
+        header.style.transform = '';
+        header.style.transformOrigin = '';
+      })
+      .catch(() => {});
+  }
   // Arriving on a project: first the logo travels down, then, once it has landed, the player
   // bar opens out of it. One after the other reads as one gesture; together it was two at once.
   let grow = null;
@@ -848,6 +860,8 @@ export function setUpProject() {
       unsubscribe = null;
       project.querySelectorAll('.project__frame, .project__poster').forEach((node) => node.remove());
 
+      // Work opens on this project, with or without the cover.
+      if (slug) markLeft(slug);
       if (!slug || reducedMotion.matches) {
         leaveProject();
         return;
@@ -874,12 +888,16 @@ export function setUpProject() {
     },
     { signal },
   );
-  seek?.addEventListener(
-    'pointerup',
-    () => {
-      dragging = false;
-    },
-    { signal },
+  // A touch the browser takes over (a scroll, an edge swipe) ends with pointercancel, not
+  // pointerup: without these the bar and time stayed frozen.
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((type) =>
+    seek?.addEventListener(
+      type,
+      () => {
+        dragging = false;
+      },
+      { signal },
+    ),
   );
   seek?.addEventListener(
     'input',

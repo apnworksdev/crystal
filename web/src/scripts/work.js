@@ -5,6 +5,7 @@
 // goes back towards the middle by whole sets of rows, which looks exactly the same. Only
 // the rows scroll; the still and the column bar above them stay put.
 
+import { leftSlug } from './cover.js';
 import { closeNav, glideFrom, headerGlideMs, settleHeaderPlace, startAfterPaint } from './header.js';
 
 const VIEW_KEY = 'work-view';
@@ -747,7 +748,11 @@ function armListStill(row) {
 /* ---------- Back from a project ----------
 
    Closing a project opened from the list comes back to the list where it was, on the row
-   that was opened and with the same filter, instead of the top of the list. */
+   that was opened and with the same filter, instead of the top of the list. It is kept in
+   sessionStorage, not only in this module: preview mode changes pages with full loads, which
+   start this file over. */
+
+const RETURN_KEY = 'crystal-work-return';
 
 /** @type {{ href: string, filter: string, place: number } | null} */
 let returnTo = null;
@@ -766,13 +771,34 @@ function rememberRow(row) {
     // Where the rows were within a set: the same rows show at the same place in any set.
     place: (((rowsEl.scrollTop - home) % period) + period) % period,
   };
+  try {
+    sessionStorage.setItem(RETURN_KEY, JSON.stringify(returnTo));
+  } catch {
+    // Storage can be blocked: the router keeps returnTo in memory anyway.
+  }
+}
+
+/** The row to come back to, from memory or, after a full page load, from storage. */
+function takeReturn() {
+  let stored = null;
+  try {
+    stored = JSON.parse(sessionStorage.getItem(RETURN_KEY) || 'null');
+    sessionStorage.removeItem(RETURN_KEY);
+  } catch {
+    stored = null;
+  }
+  const back = returnTo ?? stored;
+  returnTo = null;
+  return back;
 }
 
 /** After setup: back on the list from the project it opened, put the list back as it was. */
 function restoreRow() {
-  const back = returnTo;
-  returnTo = null;
-  if (!back || leftFrom !== back.href || document.body.dataset.workView !== 'list') return;
+  const back = takeReturn();
+  // Only straight back from that project: the router says where it left from; after a full
+  // page load (preview mode) the project marked itself as it closed (cover.js).
+  const from = leftFrom || (leftSlug() ? `/projects/${leftSlug()}` : '');
+  if (!back || from !== back.href || document.body.dataset.workView !== 'list') return;
   if (back.filter !== 'all') applyFilter(back.filter);
   const rowsEl = scrollBox();
   if (!rowsEl || period <= 0) return;

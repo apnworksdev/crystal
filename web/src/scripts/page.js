@@ -8,6 +8,7 @@ import { setUpHeaderScroll } from './header-scroll.js';
 import { navigate } from 'astro:transitions/client';
 import {
   clearEnterCover,
+  clearLeft,
   coverBusy,
   enterPending,
   enterSource,
@@ -161,6 +162,7 @@ function finishPage() {
   setUpProject();
   setUpArchive();
   playLeaveCover();
+  clearLeft();
   if (fadeIn) {
     fadeIn = false;
     revealContent();
@@ -474,7 +476,11 @@ addEventListener('pageshow', (event) => {
   header?.getAnimations().forEach((animation) => animation.cancel());
   clearPlayerFade();
   try {
-    ['crystal-cover-enter', 'crystal-cover-leave', 'crystal-cover-origin'].forEach((key) => sessionStorage.removeItem(key));
+    // Also where Work was: a page restored from the browser's cache runs no setup, so these
+    // would otherwise wait for a later, unrelated visit to Work.
+    ['crystal-cover-enter', 'crystal-cover-leave', 'crystal-cover-origin', 'crystal-left-project', 'crystal-work-return'].forEach((key) =>
+      sessionStorage.removeItem(key),
+    );
   } catch {
     // Nothing held over, then.
   }

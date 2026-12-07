@@ -104,9 +104,11 @@ function onPointerMove(event) {
 
 function onPointerEnd(event) {
   if (!drag || event.pointerId !== drag.id) return;
-  // A drag is not a tap: the link under the finger stays put.
+  // A drag is not a tap: the link under the finger stays put. Phones often send no click
+  // after a drag, so the flag only lasts this turn, or it would eat the next real tap.
   swallowClick = drag.moving;
   drag = null;
+  if (swallowClick) window.setTimeout(() => (swallowClick = false), 0);
 }
 
 function onClick(event) {
