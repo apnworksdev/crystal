@@ -218,6 +218,7 @@ function onListScroll(event) {
   // Scrolling while the far rows are set aside would run into the gap they left. Setting
   // them aside sends a scroll event of its own, at the same place: that one is ignored.
   if (light && Math.abs(event.target.scrollTop - light.top) >= 1) endLight();
+  followPointerSoon();
   followCurrentRowSoon();
   window.clearTimeout(loopTimer);
   loopTimer = window.setTimeout(recentre, LOOP_PAUSE_MS);
@@ -620,6 +621,15 @@ function switchView(view) {
   });
 }
 
+/** Phone: Filters sits in the bottom row right after Stack and List (project-list.css), so it
+ *  needs their width. offsetWidth ignores their slide in, so it is the settled width. */
+function placePhoneFilters() {
+  const filters = list?.querySelector('.work-list__filters');
+  const views = document.querySelector('[data-work-views]');
+  if (!filters || !views) return;
+  filters.style.setProperty('--views-w', `${views.offsetWidth}px`);
+}
+
 export function setUpWork() {
   switching = null;
   cancelPick();
@@ -649,6 +659,8 @@ export function setUpWork() {
   shownRow = null;
   setView(stored === 'list' ? 'list' : 'reel');
   syncInset();
+  placePhoneFilters();
+  document.fonts?.ready.then(placePhoneFilters);
   restoreRow();
   // The still starts on the first row.
   if (!shownRow) {
@@ -834,6 +846,35 @@ function warmNeighbours(row) {
   });
 }
 
+/* Desktop: the rows scrolling under a pointer that stays still. Browsers send no pointerover
+   then, so the still stayed on the row the pointer first touched (the client's notes). Each
+   frame of a scroll, the row now under the pointer shows instead. */
+let pointerAt = null;
+let pointerFrame = 0;
+
+document.addEventListener(
+  'pointermove',
+  (event) => {
+    pointerAt = event.pointerType === 'mouse' ? { x: event.clientX, y: event.clientY } : null;
+  },
+  { passive: true },
+);
+document.documentElement.addEventListener('pointerleave', () => {
+  pointerAt = null;
+});
+
+function followPointerSoon() {
+  if (pointerFrame || !pointerAt || phoneQuery.matches) return;
+  pointerFrame = requestAnimationFrame(() => {
+    pointerFrame = 0;
+    if (!pointerAt || !list?.isConnected || list.hidden) return;
+    const row = document.elementFromPoint(pointerAt.x, pointerAt.y)?.closest?.('[data-work-row]');
+    if (!row || row.hidden || !list.contains(row)) return;
+    showStill(row.dataset.still, row.getAttribute('href'), row);
+    warmNeighbours(row);
+  });
+}
+
 document.addEventListener('pointerover', (event) => {
   if (!list?.isConnected || list.hidden || phoneQuery.matches) return;
   const row = event.target.closest?.('[data-work-row]');
@@ -853,6 +894,7 @@ let fillTimer = 0;
 let fillWidth = window.innerWidth;
 window.addEventListener('resize', () => {
   syncInset();
+  placePhoneFilters();
   // A phone's address bar changes the height alone while scrolling. Rebuilding then would
   // move the rows under the finger, and the copies already reach far past the screen.
   if (window.innerWidth === fillWidth) return;

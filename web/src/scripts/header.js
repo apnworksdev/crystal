@@ -1487,8 +1487,25 @@ document.addEventListener('submit', (event) => {
   event.preventDefault();
   const email = form.dataset.email;
   if (!email) return;
-  const message = new FormData(form).get('message')?.toString().trim() ?? '';
-  window.location.href = `mailto:${email}?body=${encodeURIComponent(message)}`;
+  const data = new FormData(form);
+  const message = data.get('message')?.toString().trim() ?? '';
+  const from = data.get('email')?.toString().trim() ?? '';
+  const body = from ? `${message}\n\n${from}` : message;
+  window.location.href = `mailto:${email}?body=${encodeURIComponent(body)}`;
+});
+
+// The footer's newsletter field: an email to the site's address with the visitor's email in
+// it. Without an address in Site settings the field still shows and submitting does nothing.
+document.addEventListener('submit', (event) => {
+  const form = event.target?.closest?.('[data-newsletter]');
+  if (!form) return;
+  event.preventDefault();
+  const email = form.dataset.email;
+  const visitor = new FormData(form).get('email')?.toString().trim() ?? '';
+  if (!email || !visitor) return;
+  const subject = encodeURIComponent('Newsletter');
+  window.location.href = `mailto:${email}?subject=${subject}&body=${encodeURIComponent(visitor)}`;
+  form.reset();
 });
 
 /** Restarts the idle close. Hover, focus or click on the menu counts as use. */

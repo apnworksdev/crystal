@@ -235,6 +235,26 @@
   padding: var(--gap) var(--gap) calc(var(--gap) / 2);
 }
 
+/* Behaviour: the stories sit side by side on a carousel (news.js, Embla). The viewport clips
+   the track to the pictures' column, the track slides, and each story is a frame of its own,
+   10px apart while they move. Up and down stays the pictures' own scroll; sideways moves go to
+   the carousel. Added by Claude. */
+.news-panel__viewport {
+  overflow: hidden;
+  touch-action: pan-y pinch-zoom;
+}
+
+.news-panel__track {
+  display: flex;
+  align-items: flex-start;
+}
+
+.news-panel__track > .news-panel__image {
+  flex: 0 0 100%;
+  min-width: 0;
+  margin-right: var(--gap);
+}
+
 /* The frame is the window's width; its height follows the item's first picture
   (--news-ratio), up to --news-image-h. The pictures scroll inside it. */
 .news-panel__image {
@@ -391,42 +411,37 @@ body[data-page='archive'] .site-header[data-news]:not([data-about]) .news-panel:
     flex: none;
   }
 
-  /* Phone: the pictures are shown whole, at their own shape, one under the other, and the
-     panel scrolls through them. Only desktop sizes the window to the first picture. */
+  /* Phone: News is a tab of About, as tall as the About window (about.css). Each story fills
+     that column and its pictures scroll inside it, so the carousel can slide between stories
+     that each keep their own scroll (news.js). */
   .site-header[data-news] .news-panel[data-news-panel]:not([hidden]) {
     --news-full: var(--news-w);
   }
 
   .news-panel__images {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .news-panel__viewport {
+    display: flex;
     flex: 1 1 auto;
     min-height: 0;
-    max-height: calc(100dvh - var(--margin) * 2 - var(--height-bubble) * 2 - var(--small-gap) * 2);
-    overflow-x: hidden;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    scrollbar-width: none;
   }
 
-  .news-panel__images::-webkit-scrollbar {
-    display: none;
+  .news-panel__track {
+    flex: 0 0 100%;
+    align-items: stretch;
   }
 
-  .news-panel__image {
-    aspect-ratio: auto;
-    overflow: visible;
+  .news-panel__track > .news-panel__image {
+    height: auto;
   }
 
   .news-panel__photos {
     gap: var(--inline-gap);
-    height: auto;
-    overflow: visible;
-    scroll-snap-type: none;
-  }
-
-  .news-panel__photos img {
-    height: auto;
-    object-fit: initial;
-    scroll-snap-align: none;
   }
 
   /* These share the header row with the panel and would sit on top of it. */
@@ -434,3 +449,4 @@ body[data-page='archive'] .site-header[data-news]:not([data-about]) .news-panel:
     visibility: hidden;
   }
 }
+

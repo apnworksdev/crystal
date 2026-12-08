@@ -13,15 +13,13 @@ const fieldId = `${idPrefix}-email`;
     then Privacy and Cookies together on one small line at the bottom. --i staggers the
     lines as the desktop footer opens (footer.css). */}
 <p class="site-footer__label" style="--i: 0">Contact</p>
-{
-  address && (
-    <form class="site-footer__form" action={`mailto:${address}`} style="--i: 1">
-      <label class="sr-only" for={fieldId}>Email</label>
-      <input id={fieldId} type="email" name="email" placeholder={address} autocomplete="email" />
-      <button type="submit">Submit</button>
-    </form>
-  )
-}
+{/* Always shown: the field just reads "Email". Submitting emails the site's address when
+    Site settings has one (header.js); without one it does nothing. */}
+<form class="site-footer__form" data-newsletter data-email={address || undefined} style="--i: 1">
+  <label class="sr-only" for={fieldId}>Email</label>
+  <input id={fieldId} type="email" name="email" placeholder="Email" autocomplete="email" required />
+  <button type="submit">Submit</button>
+</form>
 {
   links.map((link, index) => (
     <a class="site-footer__link" href={link.url} rel="me noopener" style={`--i: ${index + 2}`}>

@@ -71,16 +71,15 @@ function measure() {
   return true;
 }
 
-// The title and Crystal's contribution under it take two lines at most: a title wider than
-// the screen wraps onto the second line when there is no contribution, and a longer one loses
-// words from the end and gets an ellipsis. The contribution is one line, cut by the CSS.
+// The title (at the top) takes two lines at most: a title wider than the screen wraps onto
+// a second line, and a longer one loses words from the end and gets an ellipsis. Crystal's
+// contribution (at the bottom) is one line, cut by the CSS.
 const TITLE_LINES = 2;
 
-function titleLines(title) {
-  const style = getComputedStyle(title);
+function titleLines(name) {
+  const style = getComputedStyle(name);
   const line = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 0.9;
-  const inner = title.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
-  return Math.round(inner / line);
+  return Math.round(name.clientHeight / line);
 }
 
 function fitTitle(title, text, contribution = title.dataset.contribution ?? '') {
@@ -93,21 +92,19 @@ function fitTitle(title, text, contribution = title.dataset.contribution ?? '') 
     extra.textContent = contribution;
     extra.hidden = !contribution;
   }
-  if (!title.clientHeight || titleLines(title) <= TITLE_LINES) return;
+  if (!name.clientHeight || titleLines(name) <= TITLE_LINES) return;
   const words = text.split(' ');
   while (words.length > 1) {
     words.pop();
     name.textContent = `${words.join(' ').replace(/[\s\-–—:,.]+$/, '')}…`;
-    if (titleLines(title) <= TITLE_LINES) return;
+    if (titleLines(name) <= TITLE_LINES) return;
   }
 }
 
 function showWords(index) {
   const card = cards[index];
   if (!card) return;
-  const brand = root.querySelector('[data-reel-brand]');
   const title = root.querySelector('[data-reel-title]');
-  if (brand) brand.textContent = card.dataset.brand || '';
   if (title) fitTitle(title, card.dataset.title || '', card.dataset.contribution || '');
   if (root.dataset.reelWords !== 'shown') root.dataset.reelWords = 'shown';
 }

@@ -210,9 +210,10 @@ body:has(.site-header:is([data-open], [data-about])) .archive__item {
   }
 }
 
-/* Colour test for the client: Archive on Lacquer (--black) with red type. The background
-   token changes on this page only, so the rows, the header bubbles and the footer all
-   follow. Remove this block to go back to white. Added by Claude. */
+/* The client's choice: Archive in black and white, Lacquer (--black) behind Sleeve white
+   (--white) type, rules and active states, no red. The two tokens change on this page only,
+   so the rows, the header bubbles, the logo and the footer all follow. Added by Claude. */
 :root:has(body[data-page='archive']) {
   --background-color: var(--black);
+  --foreground-color: var(--white);
 }

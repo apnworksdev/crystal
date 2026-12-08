@@ -17,7 +17,7 @@
 .not-found__title {
   margin: 0;
   font-size: var(--font-size-huge);
-  font-weight: var(--font-weight-medium);
+  font-weight: var(--font-weight);
   line-height: var(--line-height-huge);
   letter-spacing: var(--letter-spacing-huge);
   text-wrap: balance;

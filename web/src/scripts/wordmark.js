@@ -14,7 +14,6 @@ import {
   AMP,
   DISPLAY_SMOOTH_RATE,
   FORCE_COMPRESSED_FLEX,
-  MIC_GAIN,
   VIDEO_MOTION_SCALE,
   WORD,
   audioLevel,
@@ -89,7 +88,7 @@ export function createMotion() {
   const display = new Array(WORD.length).fill(FORCE_COMPRESSED_FLEX);
   const bands = createBands();
   let motion = 0;
-  // A video's sound moves the letters VIDEO_MOTION_SCALE of the way (the client's test). Kept
+  // Sound (a video or the mic) moves the letters VIDEO_MOTION_SCALE of the way (the client's test). Kept
   // while they settle back to rest, so leaving a video mid-play doesn't jump to full size.
   let videoScale = 1;
 
@@ -100,7 +99,6 @@ export function createMotion() {
      */
     step(seconds, { mode = 'rest', wave = 1, analyser = null } = {}) {
       const listening = (mode === 'audio' || mode === 'mic') && analyser;
-      const fromMic = mode === 'mic';
       if (listening) updateBands(bands, spectrum(analyser));
       const moving = listening ? 1 : mode === 'wave' ? wave : 0;
       motion += (moving - motion) * DISPLAY_SMOOTH_RATE;
@@ -108,7 +106,7 @@ export function createMotion() {
       const C = FORCE_COMPRESSED_FLEX;
       for (let i = 0; i < WORD.length; i += 1) {
         const live = listening
-          ? 1 + AMP * audioLevel(bands, smoothed, i) * 4.5 * presenceEase(bands) * (fromMic ? MIC_GAIN : 1)
+          ? 1 + AMP * audioLevel(bands, smoothed, i) * 4.5 * presenceEase(bands)
           : mode === 'wave'
             ? waveFlex(i, seconds)
             : 1;
@@ -117,8 +115,9 @@ export function createMotion() {
       }
       const kept = conserveTotalWidth(display.slice());
       const moved = display.map((d, i) => d + (kept[i] - d) * motion);
-      // A video's sound only (not the mic, not the wave): calmer, as the client asked.
-      if (mode === 'audio') videoScale = VIDEO_MOTION_SCALE;
+      // Sound, a video's or the mirror's mic (not the wave): calmer, as the client asked. The
+      // mirror moves exactly as the player does, so both modes feel the same (their notes).
+      if (mode === 'audio' || mode === 'mic') videoScale = VIDEO_MOTION_SCALE;
       else if (mode !== 'rest') videoScale = 1;
       const flexes = videoScale === 1 ? moved : scaleFromRest(moved, videoScale);
       const still = mode === 'rest' && motion === 0 && display.every((d) => Math.abs(d - C) < 0.001);

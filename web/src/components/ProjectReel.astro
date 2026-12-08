@@ -32,16 +32,12 @@ const ratio = (image) => (image?.width > 0 && image?.height > 0 ? (image.width /
       aria-label="Work"
     >
       <div class="project-reel__stage">
-        <p class="project-reel__brand" data-reel-brand>
-          {first.brand}
-        </p>
         <div class="project-reel__stack">
           {cards.map((card, index) => (
             <a
               class="project-reel__card"
               href={`/projects/${card.slug}`}
               data-reel-card
-              data-brand={card.brand}
               data-title={card.title}
               data-contribution={card.contribution}
               data-slug={card.slug}

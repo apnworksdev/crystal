@@ -196,13 +196,14 @@ const TRANSFORMS = {
 };
 
 // A static build makes one request per query, however many pages ask.
-// Preview fetches every time, or editors would see stale drafts.
+// Preview fetches every time, or editors would see stale drafts. So does `astro dev`, so a
+// reload shows what was just published in the Studio without restarting the server.
 const cache = new Map();
 
 function load(name) {
   if (!client) return Promise.resolve(placeholders[name]);
   const request = () => client.fetch(QUERIES[name]).then(TRANSFORMS[name]);
-  if (isPreview) return request();
+  if (isPreview || import.meta.env.DEV) return request();
   if (!cache.has(name)) cache.set(name, request());
   return cache.get(name);
 }

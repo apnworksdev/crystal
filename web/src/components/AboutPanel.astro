@@ -53,17 +53,14 @@ const hasNews = news.length > 0;
           </button>
         )
       }
-      {/* Without an email in Site settings there is nowhere to send to, so no form (as in FooterLinks). */}
-      {
-        address && (
-          <form class="about-panel__contact" data-about-form data-email={address}>
-            <p class="about-panel__label">Get in touch:</p>
-            <label class="sr-only" for="about-message">Message</label>
-            <textarea id="about-message" name="message" rows="6"></textarea>
-            <button class="about-panel__send" type="submit">Send</button>
-          </form>
-        )
-      }
+      <form class="about-panel__contact" data-about-form data-email={address || undefined}>
+        <p class="about-panel__label">Get in touch:</p>
+        <label class="sr-only" for="about-email">Your email</label>
+        <input class="about-panel__email" id="about-email" type="email" name="email" autocomplete="email" />
+        <label class="sr-only" for="about-message">Message</label>
+        <textarea id="about-message" name="message" rows="6"></textarea>
+        <button class="about-panel__send" type="submit">Send</button>
+      </form>
       {/* Phone only (about.css): the footer lives here, under the contact form. */}
       <div class="about-panel__footer">
         <FooterLinks email={email} links={links} idPrefix="about-footer" />

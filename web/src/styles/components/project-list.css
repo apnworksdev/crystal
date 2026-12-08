@@ -355,8 +355,41 @@ body[data-work-view='list'] .work-list[hidden] {
     text-align: right;
   }
 
+  /* Filters on phone too (the client's notes): in the bottom header row, right after Stack and
+     List (work.js gives their width), opening upwards. Hidden while the menu or About is
+     open, like Stack and List. Layout added by Claude: restyle freely. */
   .work-list__filters {
-    display: none;
+    position: fixed;
+    z-index: 3;
+    bottom: var(--margin);
+    left: calc(var(--margin) + (var(--height-bubble) + var(--small-gap)) * 2 + var(--views-w, 0px) + var(--small-gap));
+    grid-column: auto;
+    grid-row: auto;
+  }
+
+  body:has(.site-header:is([data-open], [data-about])) .work-list__filters {
+    visibility: hidden;
+  }
+
+  .work-list__panel {
+    top: auto;
+    right: auto;
+    bottom: calc(100% + var(--small-gap));
+    left: 0;
+    align-items: flex-start;
+  }
+
+  /* Grows from the corner above Close, the nearest (All, at the bottom) first, as the phone
+     menu opens from the header row outward; folds back the other way. */
+  .work-list__panel .work-list__filter {
+    clip-path: inset(100% 100% 0 0);
+    transition-delay: calc(var(--n, 0) * var(--fold-stagger));
+  }
+
+  .work-list__filters[data-open]:not([data-closing]) .work-list__panel .work-list__filter {
+    transition-delay:
+      calc((var(--count, 1) - 1 - var(--n, 0)) * var(--stagger)),
+      calc((var(--count, 1) - 1 - var(--n, 0)) * var(--stagger) + var(--text-delay));
   }
 
   /* No hover state on a phone: a tap would leave a row coloured. The still follows the row on

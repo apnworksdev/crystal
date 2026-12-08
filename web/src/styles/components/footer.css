@@ -183,7 +183,7 @@ body:is(
 
   html body[data-footer-raised]:not([data-page='project']) .site-footer > * {
     opacity: 1;
-    transition-delay: calc(200ms + var(--i, 0) * var(--stagger));
+    transition-delay: calc(200ms + var(--i, 0) * var(--footer-stagger));
   }
 
   .site-footer :is(.site-footer__form, .site-footer__legal) {

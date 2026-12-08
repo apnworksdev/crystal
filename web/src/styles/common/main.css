@@ -39,3 +39,14 @@ html {
   -webkit-font-smoothing: auto;
   -moz-osx-font-smoothing: auto;
 }
+
+/* Behaviour: no picture can be dragged out of the page, on its own or inside a link (a Work
+   row, a home card), so a drag never leaves a ghost picture under the pointer. Plain text
+   links still drag. Chrome, Safari and Edge; Firefox has no CSS for it. Added by Claude. */
+img,
+video,
+svg,
+canvas,
+a:has(img, video, canvas) {
+  -webkit-user-drag: none;
+}

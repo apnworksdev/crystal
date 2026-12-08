@@ -47,9 +47,11 @@ function overflow(el) {
   return Math.max(0, right - limit);
 }
 
-/** A gesture inside something that scrolls sideways itself (the Team strip) is its own. */
+/** A gesture inside something that scrolls sideways itself (the Team strip, the News
+    carousel) is its own. */
 function scrollsSideways(target, el) {
   for (let node = target instanceof Element ? target : null; node && node !== el; node = node.parentElement) {
+    if (node.hasAttribute('data-news-viewport')) return true;
     if (node.scrollWidth > node.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(node).overflowX)) return true;
   }
   return false;

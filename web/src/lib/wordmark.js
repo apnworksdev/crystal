@@ -332,11 +332,11 @@ export function audioLevel(state, smoothed, i) {
 /* ---------- Layout ---------- */
 
 export const DISPLAY_SMOOTH_RATE = 0.35 + (0.02 - 0.35) * 0.32;
-export const MIC_GAIN = 1.8;
 export const MIC_PREAMP = 16;
 
 /**
- * The client's test for calmer loud passages: while a project video plays, each letter's
+ * The client's test for calmer loud passages: while sound plays (a project video, or the
+ * mirror's microphone, which follows the player's settings exactly), each letter's
  * sound-driven move away from the still word is multiplied by this just before it is drawn
  * (a move of 12 becomes 9, the same way). Levels and timing are unchanged. 1 is the old feel.
  */

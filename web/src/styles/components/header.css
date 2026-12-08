@@ -1176,9 +1176,11 @@ body[data-page='archive'] .site-header.is-archive-open:not([data-archive-tweenin
     pointer-events: none;
   }
 
-  /* The column opens beside the x, so the x stays in reach to close it. */
+  /* The column opens beside the x, so the x stays in reach to close it. The nav already
+     starts a gap past the logo, so the x's own width is enough: the labels sit 1px from the
+     x, the same gap as between every other box (the client's reference). */
   .site-header[data-open] .site-header__links {
-    margin-left: calc(var(--height-bubble) + var(--small-gap));
+    margin-left: var(--height-bubble);
   }
 
   /* Behaviour: the nav's box starts over the x, so it lets taps through; only its

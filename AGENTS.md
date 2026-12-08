@@ -56,10 +56,12 @@ lib/          data and helpers, no browser code
                   is drawn over exactly that part
 pages/        one file per route
 preview/      code that only exists in preview mode (draft-mode route, session check, click-to-edit)
-scripts/      browser code (page.js: video autoplay, click-to-load Vimeo player; news.js: the news panel;
+scripts/      browser code (page.js: video autoplay, click-to-load Vimeo player;
+              news.js: the news panel, its stories on an Embla carousel loaded when it first opens (drag, a
+              trackpad's sideways scroll, the arrows);
               wordmark.js: draws the wordmark into a canvas; logo-motion.js: the header logo canvas; on a project it
               moves while the video plays (its sound when it can be read, a random stand-in otherwise) and
-              stops when it pauses; on the mirror it follows the mic; intro.js: the red intro with the wave, shrinking into the
+              stops when it pauses; on the mirror it follows the mic, with exactly the player's settings (same ×0.75 move, same settling); intro.js: the red intro with the wave, shrinking into the
               logo; slice-shift.js: the one picture effect (the studio's slice shift: upright strips that
               slide past each other, straight edges staying straight), shared by the mirror (camera) and the
               player's »« button (on every video, off until clicked, loaded then). Still, as on their build:
@@ -128,11 +130,16 @@ web/src/styles/
   `lib/easing.test.js` fails if the curve appears in another file. The one exception is `follow()` in
   `lib/card-stack.js`, which chases a target that keeps moving and so has to stay a memoryless exponential.
 - **Opening motion** (menu, About, Home footer, stacks, page reveal) uses that curve with `--grow-duration`,
-  `--fade-duration`, `--text-delay` (80ms: labels fade in that long after their box starts) and `--stagger`.
-  Reuse these instead of new timings.
+  `--fade-duration`, `--text-delay` (80ms: labels fade in that long after their box starts) and `--stagger`
+  (30ms, the client's: the leftmost menu box first, each neighbour 30ms later; also the phone column and the
+  Work filters). Reuse these instead of new timings.
 - **Closing uses the same curve.** The client's spec: menu, panels and filters open and close over 500ms on the
   same curve (`--ease-fold` and `--fold-duration` equal the opening values). The desktop footer's lines fade in
-  200ms after it opens, 50ms apart, 300ms each, and all fade out together over 300ms.
+  200ms after it opens, 50ms apart (`--footer-stagger`), 300ms each, and all fade out together over 300ms.
+- **One serif weight.** Magister ST Bold (700, `--font-weight`) everywhere in the serif UI, the Work stack's titles
+  included (the client's notes). There is no Medium face any more. Magister Mono keeps its own cut.
+- **Archive is black and white:** archive.css sets `--background-color` to Lacquer and `--foreground-color` to
+  Sleeve white on that page only, so the header, logo and footer follow.
 - **Window controls:** each x button is 21px wide, as on the studio's build; its icon is drawn at `scale: 1.1`, as big as
   the menu's open x (the site owner's choice), so it spills about 1px either side. On a phone its tap
   area reaches 10px further down (the window clips anything above or to the right).
@@ -158,19 +165,19 @@ web/src/styles/
 | `site-header` | Base layout. The logo is drawn by `__wordmark` (a canvas); the SVG stays for no-JS. On a product page the price is plain text inside `__product-title`, beside the name; `__product` holds Buy. The project player's bar is `__player`; on a phone its `__name` is a fixed tab on the top edge (with `__name-plus`) and `__play` sits before the seek bar | `__logo`, `__wordmark`, `__nav`, `__link`, `__merch`, `__product-title`, `__product`, `__price`, `__buy`, `__player`, `__name`, `__name-text`, `__name-plus`, `__name-head`, `__name-title`, `__info`, `__info-close`, `__slot`, `__play`, `__seek`, `__time`, `__close` |
 | `site-footer` | Base layout | `__link` |
 | `media` | Media.astro (no wrapper element) | `__image`, `__poster`, `__video`, `__play`, `__loop`, `__player` |
-| `news-panel` | NewsPanel.astro, in the header beside the logo. Opens only with About, closes on its own x or with About (no second copy) | `__head`, `__title`, `__close`, `__body`, `__images`, `__image`, `__photos`, `__text` (a text block in an item's body), `__scroll` (the thin white scroll line, placed by scroll-line.js), `__bar` (under the pictures: arrow, centred title, arrow), `__arrow`, `__titles`, `__item-title` |
+| `news-panel` | NewsPanel.astro, in the header beside the logo. Opens only with About, closes on its own x or with About (no second copy) | `__head`, `__title`, `__close`, `__body`, `__images`, `__viewport` (the carousel's clip), `__track`, `__image` (one story, its pictures scrolling inside), `__photos`, `__text` (a text block in an item's body), `__scroll` (the thin white scroll line, placed by scroll-line.js), `__bar` (under the pictures: arrow, centred title, arrow), `__arrow`, `__titles`, `__item-title` |
 | `intro` | Base layout, the red intro on first arrival: the plate until the canvas draws | `__plate`, `__canvas` |
 | `site-scroll` | Base layout, the scrolling area around the page content | none |
 | `project-cover` | Created by `cover.js`: the black layer that opens and closes a project | none |
 | `project-roulette` | ProjectRoulette.astro, the home carousel. A row on desktop, a vertical column on phone (`data-axis`). First click highlights (`.is-picked`, title in the header), a second opens | `__viewport`, `__track`, `__slide`, `__card`, `__media` |
-| `project-reel` | ProjectReel.astro, on /work. `__title` holds the name and, on a second line, Crystal's contribution | `__stage`, `__stack`, `__card`, `__run`, `__brand`, `__title`, `__name`, `__contribution` |
-| `work-list` | ProjectList.astro, the Work list on /work. Styled in `project-list.css`. On a phone the header docks at the bottom, as on the stack, and there are no filters | `__head`, `__title`, `__filters`, `__filter`, `__layout`, `__table`, `__rows`, `__row`, `__brand`, `__panel`, `__still`, `__empty` |
+| `project-reel` | ProjectReel.astro, on /work. `__title` covers the stage over the cards: the name at the top (two lines at most, growing down) and Crystal's contribution at the bottom (two lines at most, growing up). No client heading (the client is in the project info) | `__stage`, `__stack`, `__card`, `__run`, `__title`, `__name`, `__contribution` |
+| `work-list` | ProjectList.astro, the Work list on /work. Styled in `project-list.css`. On a phone the header docks at the bottom, as on the stack, and Filters sits in that row after Stack and List (work.js gives it their width), opening upwards. On desktop, scrolling under a still pointer moves the still to the row now under it | `__head`, `__title`, `__filters`, `__filter`, `__layout`, `__table`, `__rows`, `__row`, `__brand`, `__panel`, `__still`, `__empty` |
 | `project` | projects/[slug]. `__fx` is the »« effect's canvas | `__fx`, `__header`, `__title`, `__meta`, `__media`, `__body`, `__contribution`, `__description`, `__credits`, `__credit`, `__credit-label`, `__credit-value` |
 | `archive` | archive. A native snapping scroll; rows that pass the bar move above it (`archive.js`) | `__item`, `__index`, `__title`, `__brand`, `__year`, `__time`, `__snaps`, `__snap` (invisible snap points, one per row, that never move) |
 | `awards`, `award` | awards | `award__text`, `__char` (one per character, for the scramble), `__ceremony`, `__category`, `__work`, `__image`, `__year` |
 | `merch-reel` | merch page | `__stage`, `__stack`, `__card`, `__run` |
 | `product-strip` | product page. A row on desktop, a column on phone; the merch pile behind fades away as it opens | `__stage`, `__pile`, `__ghost`, `__track`, `__card`, `__run` |
-| `about-panel`, `team`, `team-member` | About panel in the header. There is no /about route. Desktop: News · About · Team windows, each with its own x (Team's sets `data-team-closed`) | `about-panel__head`, `__team-head`, `__title`, `__tabs`, `__tab`, `__close`, `__text`, `__team-link`, `__contact`, `__footer` (phone only), `team__list`, `team__scroll` (the thin white scroll line), `team-member__image` (the name shows over it on hover, focus or a tap), `__card`, `__name`, `__position`, `__description`, `__track`, `__track-label` |
+| `about-panel`, `team`, `team-member` | About panel in the header. There is no /about route. Desktop: News · About · Team windows, each with its own x (Team's sets `data-team-closed`). Team is 288px wide, its photo area `min(620px, 100dvh - 65px)` with two portraits (the client's reference). Get in touch and the footer's newsletter field always show; they send only once Site settings has an email | `about-panel__head`, `__team-head`, `__title`, `__tabs`, `__tab`, `__close`, `__text`, `__team-link`, `__contact`, `__email`, `__footer` (phone only), `team__list`, `team__scroll` (the thin white scroll line), `team-member__image` (the name shows over it on hover, focus or a tap), `__card`, `__name`, `__position`, `__description`, `__track`, `__track-label` |
 | `mirror` | Hidden /mirror page, opened by three quick clicks (`CLICKS` in `mirror-trigger.js`) on the header logo. No header, footer or router | `__canvas`, `__video`, `__logo`, `__wordmark`, `__bar`, `__enter`, `__toggle`, `__slash`, `__close` |
 | `not-found` | 404 page (`404.css`) | `__title`, `__link` |
 | `rotate-notice` | Base layout. Covers every page but the project player on a phone held sideways (`rotate-notice.css`); portrait and desktop never see it | `__logo`, `__text` |

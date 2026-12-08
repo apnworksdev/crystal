@@ -273,6 +273,17 @@
   scrollbar-width: none;
 }
 
+/* The visitor's email above the message, on one ruled line like the message's (the client's
+   reference). Added by Claude: restyle freely. */
+.about-panel__email {
+  flex: none;
+  width: 100%;
+  height: 1.4rem;
+  margin-top: var(--gap);
+  border-bottom: 1px solid currentColor;
+  line-height: 1.4rem;
+}
+
 .about-panel__send {
   flex: none;
   justify-content: flex-start;
@@ -312,13 +323,15 @@
   flex-direction: column;
   gap: var(--gap);
   min-width: 0;
-  font-weight: var(--font-weight-medium);
+  font-weight: var(--font-weight);
   font-size: 8px;
   line-height: var(--line-height);
 }
 
-/* The name over the portrait, at the body size (16px), as on the studio's preview. */
-.team-member__name {
+/* The name and the role over the portrait, both Magister ST Bold at the menu labels' size
+   (the client's notes). */
+.team-member__name,
+.team-member__position {
   font-size: var(--font-size);
   font-weight: var(--font-weight);
   line-height: var(--line-height);
@@ -501,8 +514,8 @@ main,
   }
 
   /* News tab: the shared news panel takes the place of the copy and the team, in the same
-     column under the tabs, so the logo, the x and the tabs stay where they are. The
-     pictures are shown at their own size and the column scrolls (news.css). */
+     column under the tabs, so the logo, the x and the tabs stay where they are. Each story
+     fills the column and its pictures scroll inside it (news.css). */
   .site-header[data-about][data-news]:has(.about-panel[data-about-view='news']) .news-panel[data-news-panel]:not([hidden]) {
     position: absolute;
     top: calc(var(--height-bubble) + var(--small-gap));
@@ -738,13 +751,12 @@ main,
 
 @media not ((max-width: 48rem) or ((max-height: 30rem) and (pointer: coarse))) {
   .site-header[data-about] {
-    /* The name shows over the portrait, so no line above it. */
-    --team-name: 0px;
-    --team-photo-w: min(
-      calc(var(--about-col) - var(--gap) * 2),
-      calc((100dvh - var(--margin) * 2 - var(--height-bubble) - 1px - var(--gap) * 4 - var(--team-name) * 2) / 2 * 3 / 4)
-    );
-    --team-col: calc(var(--team-photo-w) + var(--gap) * 2);
+    /* The client's reference: a 288px window; under its head, a scrolling photo area at most
+       620px tall that shrinks on shorter screens, with 10px padding and 10px between
+       portraits. Two portraits fill it, each cropped to its half. */
+    --team-col: 288px;
+    --team-body: min(620px, 100dvh - 65px);
+    --team-photo-h: calc((var(--team-body) - var(--gap) * 3) / 2);
   }
 
   .site-header[data-about] .about-panel:not([hidden]) {
@@ -780,7 +792,7 @@ main,
 
   .about-panel__team {
     --team-w: var(--team-col);
-    max-height: calc(var(--height-bubble) + 1px + var(--gap) * 3 + (var(--team-name) + var(--team-photo-w) * 4 / 3) * 2);
+    max-height: calc(var(--height-bubble) + 1px + var(--team-body));
     scroll-snap-type: y mandatory;
     scroll-padding-top: calc(var(--height-bubble) + 1px + var(--gap));
   }
@@ -791,6 +803,15 @@ main,
 
   .team-member {
     scroll-snap-align: start;
+  }
+
+  /* Each portrait is half the photo area, whatever the photo's shape (cropped to fit). */
+  .team-member__image {
+    height: var(--team-photo-h);
+  }
+
+  .team-member__image::before {
+    display: none;
   }
 }
 

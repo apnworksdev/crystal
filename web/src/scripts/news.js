@@ -2,8 +2,11 @@
 // preview, and has its own close: closing News leaves About open. Closing About folds
 // News away with it. Nothing opens it on its own.
 // The header persists across page transitions, so the panel is wired up once.
-// Arrows change item; wheel / touch on the pictures scrolls within the item. The
-// window size follows the first picture of the current item only.
+// The stories sit side by side on a carousel (Embla, loaded when the panel first opens):
+// a finger or the mouse drags them along and they snap to the nearest, a sideways scroll on
+// a trackpad does the same, and the arrows slide to the next or previous one. Up and down
+// on the pictures scrolls within the story. The window size follows the first picture of
+// the current story only.
 //
 // It never shows on a project page, where the header is the player. Its width moves the
 // header, so it announces its motion (crystal:menu-motion) for pages that follow the
@@ -14,6 +17,9 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 let panel = null;
 let index = 0;
+// The carousel, while the panel is open, and its loading promise.
+let carousel = null;
+let carouselLoading = null;
 // True while News is open because About opened it.
 let openedWithAbout = false;
 // Counts closes, so a close that was taken back (About reopened mid-close) never ends a later one.
@@ -56,36 +62,80 @@ function loadAllPictures(target) {
   });
 }
 
-/** The thin white line beside the pictures (scroll-line.js). Desktop scrolls the item's
-    pictures; a phone scrolls the whole pictures column (news.css). */
+/** The thin white line beside the pictures (scroll-line.js): the current story's pictures
+    scroll inside its frame. */
 function placeNewsLine(target = panel) {
-  const frame = target?.querySelector('.news-panel__image:not([hidden])');
-  const photos = frame?.querySelector('[data-news-photos]');
-  const area = target?.querySelector('.news-panel__images');
-  const scroller = [photos, area].find((element) => element && element.scrollHeight > element.clientHeight + 1);
-  placeScrollLine(target?.querySelector('[data-news-scroll]'), scroller, frame);
+  const frame = target?.querySelector(`.news-panel__image[data-news-item="${target.dataset.newsIndex || 0}"]`);
+  placeScrollLine(target?.querySelector('[data-news-scroll]'), frame?.querySelector('[data-news-photos]'), frame);
 }
 
-/** Shows item `next` in the news panel. */
+/**
+ * Makes story `next` the current one: its title shows, the window takes its first picture's
+ * shape and its pictures start at the top. The carousel calls this as it settles on a story;
+ * anything else asks the carousel to go there (or, before it has loaded, just records it).
+ */
 function show(target, next) {
   const items = target.querySelectorAll('.news-panel__item-title');
   const count = items.length;
   if (!count) return;
   const current = ((next % count) + count) % count;
+  const changed = String(current) !== target.dataset.newsIndex;
   target.dataset.newsIndex = String(current);
   if (target === panel) index = current;
-  target.querySelectorAll('[data-news-item]').forEach((element) => {
-    element.hidden = Number(element.dataset.newsItem) !== current;
+  items.forEach((title) => {
+    title.hidden = Number(title.dataset.newsItem) !== current;
+  });
+  // The other stories stay on the track beside it, out of reach for keyboards and screen readers.
+  target.querySelectorAll('.news-panel__image').forEach((frame) => {
+    frame.inert = Number(frame.dataset.newsItem) !== current;
   });
   applyRatio(target, current);
-  // Pictures of the new item start at the top; scrolling inside does not resize.
-  const photos = target.querySelector(`.news-panel__image[data-news-item="${current}"] [data-news-photos]`);
-  if (photos) photos.scrollTop = 0;
-  // Phone: the whole pictures area scrolls instead (news.css), so it starts at the top too.
-  const area = target.querySelector('.news-panel__images');
-  if (area) area.scrollTop = 0;
+  if (changed) {
+    const photos = target.querySelector(`.news-panel__image[data-news-item="${current}"] [data-news-photos]`);
+    if (photos) photos.scrollTop = 0;
+  }
+  if (target === panel && carousel && carousel.selectedScrollSnap() !== current) {
+    carousel.scrollTo(current, reducedMotion.matches);
+  }
   loadAllPictures(target);
   placeNewsLine(target);
+}
+
+/** Moves one story along: the carousel slides there (round from the last to the first). */
+function step(target, by) {
+  if (target === panel && carousel) {
+    if (by > 0) carousel.scrollNext(reducedMotion.matches);
+    else carousel.scrollPrev(reducedMotion.matches);
+    return;
+  }
+  show(target, Number(target.dataset.newsIndex || 0) + by);
+}
+
+/**
+ * Starts the carousel once the panel shows. Embla (and its trackpad plugin) is fetched the
+ * first time, so pages that never open News never load it; the home carousel shares it.
+ */
+function startCarousel() {
+  const target = panel;
+  if (!target || carousel || carouselLoading) return;
+  const viewport = target.querySelector('[data-news-viewport]');
+  if (!viewport || target.querySelectorAll('.news-panel__image').length < 2) return;
+  carouselLoading = Promise.all([import('embla-carousel'), import('embla-carousel-wheel-gestures')])
+    .then(([{ default: EmblaCarousel }, { WheelGesturesPlugin }]) => {
+      if (target !== panel || target.hidden || carousel) return;
+      carousel = EmblaCarousel(viewport, { loop: true, startIndex: index }, [WheelGesturesPlugin()]);
+      carousel.on('select', () => show(target, carousel.selectedScrollSnap()));
+    })
+    .catch(() => {})
+    .finally(() => {
+      carouselLoading = null;
+    });
+}
+
+/** Takes the carousel down when the panel closes (it is started again on the next open). */
+function stopCarousel() {
+  carousel?.destroy();
+  carousel = null;
 }
 
 function reveal(animate) {
@@ -96,6 +146,7 @@ function reveal(animate) {
   panel.inert = false;
   show(panel, index);
   header.setAttribute('data-news', '');
+  startCarousel();
   if (animate && !reducedMotion.matches) {
     // Starts folded into the header row, then opens.
     header.setAttribute('data-news-closing', '');
@@ -117,6 +168,7 @@ function finishClose() {
     panel.hidden = true;
     panel.inert = true;
   }
+  stopCarousel();
   openedWithAbout = false;
 }
 
@@ -220,10 +272,10 @@ function onClick(event) {
 
 document.addEventListener('click', (event) => {
   if (!(event.target instanceof Element)) return;
-  const step = event.target.closest('[data-news-step]');
-  const target = step?.closest('.news-panel');
+  const button = event.target.closest('[data-news-step]');
+  const target = button?.closest('.news-panel');
   if (!target) return;
-  show(target, Number(target.dataset.newsIndex || 0) + Number(step.dataset.newsStep));
+  step(target, Math.sign(Number(button.dataset.newsStep)));
 });
 
 function onKeyDown(event) {
@@ -246,13 +298,14 @@ export function setUpNews() {
     return;
   }
   if (!found) return;
+  stopCarousel();
   panel = found;
   index = 0;
   openedWithAbout = false;
   applyRatio(panel, 0);
   panel.addEventListener('click', onClick);
   // The scroll line follows a scroll, a picture loading and the panel changing size.
-  watchScrollLine(panel, [...panel.querySelectorAll('.news-panel__body, .news-panel__images')], () => placeNewsLine());
+  watchScrollLine(panel, [...panel.querySelectorAll('.news-panel__body, .news-panel__image')], () => placeNewsLine());
 }
 
 document.addEventListener('keydown', onKeyDown);

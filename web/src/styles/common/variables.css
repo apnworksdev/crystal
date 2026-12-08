@@ -22,8 +22,6 @@
   --line-height-huge: 90%;
   --letter-spacing-huge: -4%;
 
-  /* Magister ST Medium: the Work stack's big titles, the 404 title and the team. Everything else is Bold. */
-  --font-weight-medium: 600;
 
 
   --font-family-mono: 'Magister Mono ST', monospace;
@@ -59,7 +57,12 @@
   --grow-duration: 0.5s;
   --fade-duration: 0.3s;
   --text-delay: 80ms;
-  --stagger: 50ms;
+  /* The client's notes: the leftmost menu box first, each neighbour about 30ms after it, so
+     the first responds at once and the rest follow closely. Also the phone column and the
+     Work filters. */
+  --stagger: 30ms;
+  /* The desktop footer's lines, 50ms apart (the client's spec). */
+  --footer-stagger: 50ms;
   /* Closing: the same curve and length as opening, as the client asks. Boxes that close
      together follow each other closely, so none waits empty. */
   --ease-fold: var(--ease-out);
