@@ -41,7 +41,7 @@ export const media = defineType({
       title: 'Video file',
       type: 'file',
       description:
-        'Upload an MP4 here, or use a Video link below. An uploaded file is used first. Uploads use Sanity’s bandwidth, so for the live site a Vimeo file link is better.',
+        'Upload an MP4 here, or use a Video link below. An uploaded file is used first. Uploads use Sanity’s bandwidth, so for the live site a SLATE video link is better.',
       options: { accept: 'video/mp4,video/webm,video/quicktime' },
       hidden: ({ parent }) => parent?.kind === 'image',
     }),
@@ -50,20 +50,23 @@ export const media = defineType({
       title: 'Video link',
       type: 'url',
       description:
-        'A Vimeo link, for example https://vimeo.com/123456789. For thumbnails, a direct MP4 link from Vimeo’s “Video file links” loads faster.',
+        'The direct video file from SLATE: it starts with https://d1ko11x0ybxl0h.cloudfront.net/ and ends in .mp4. On the SLATE page, right-click the video and choose “Copy video address”. Not the short slt.re link or the SLATE page link: those open a web page, not a video. If a clip is re-uploaded on SLATE, its link changes and needs pasting here again.',
       hidden: ({ parent }) => parent?.kind === 'image',
       validation: (rule) =>
         rule.uri({ scheme: ['https'] }).custom((url) => {
           if (!url) return true;
+          if (/^https:\/\/([\w-]+\.)?slt\.re\//.test(url)) {
+            return 'This is a SLATE page link. Right-click the video on SLATE, choose “Copy video address” and paste that instead (it ends in .mp4).';
+          }
           const isVimeo = /^https:\/\/([\w-]+\.)?vimeo\.com\//.test(url);
           const isFile = /\.(mp4|webm|m4v|mov)(\?|$)/i.test(url);
-          return isVimeo || isFile || 'Use a Vimeo link or a direct link to an MP4 file.';
+          return isVimeo || isFile || 'Use the direct video file from SLATE (it ends in .mp4). Right-click the video on SLATE and choose “Copy video address”.';
         }),
     }),
     imageField({
       name: 'poster',
       title: 'Poster image',
-      description: 'Optional. Shown before the video plays. Vimeo’s own thumbnail is used when this is empty.',
+      description: 'Optional. Shown before the video plays.',
       hidden: ({ parent }) => parent?.kind === 'image',
     }),
     imageField({
