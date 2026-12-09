@@ -239,11 +239,13 @@ body[data-work-view='list'] .work-list[hidden] {
   gap: var(--small-gap);
 }
 
-/* Line by line, like the phone menu column: each filter grows from the corner under Close,
-   one after another, on the site's curve (--grow-duration on --ease-out), and its
-   label fades in once the box is under way. Closing folds them back the other way round.
-   The panel's own --bubble only times the whole motion, so work.js knows when it has
-   closed. Behaviour added by Claude. */
+/* The phone menu's opening (the client's notes): each filter's box grows from nothing in
+   width and height together on its own --bubble (header.css registers it), from the corner
+   under Close, one after another (--stagger) on the site's curve, and its label fades in once
+   the box is under way (--text-delay). The label keeps its final inset from the box's edge
+   while it grows, as the menu's do. work.js measures each box's full width (--full).
+   Closing folds them back the other way round. The panel's own --bubble only times the
+   whole motion, so work.js knows when it has closed. Behaviour added by Claude. */
 .work-list__filters[data-open] .work-list__panel,
 .work-list__filters[data-closing] .work-list__panel {
   --bubble: 0;
@@ -255,17 +257,36 @@ body[data-work-view='list'] .work-list[hidden] {
 }
 
 .work-list__panel .work-list__filter {
-  clip-path: inset(0 0 100% 100%);
+  --bubble: 0;
+  flex: none;
+  justify-content: flex-end;
+  width: calc(var(--full, 0px) * var(--bubble));
+  min-width: 0;
+  height: calc(var(--height-bubble) * var(--bubble));
+  padding-inline: 0 var(--gap);
+  overflow: hidden;
   color: transparent;
   transition:
-    clip-path var(--grow-duration) var(--ease-out),
+    --bubble var(--fold-duration) var(--ease-fold),
     color var(--fade-duration) var(--ease-out);
-  transition-delay: calc((var(--count, 1) - 1 - var(--n, 0)) * var(--fold-stagger));
+  transition-delay: calc((var(--count, 1) - 1 - var(--n, 0)) * var(--fold-stagger)), 0s;
 }
 
 .work-list__filters[data-open]:not([data-closing]) .work-list__panel .work-list__filter {
-  clip-path: inset(0);
+  --bubble: 1;
   color: var(--background-color);
+  transition-duration: var(--grow-duration), var(--fade-duration);
+  transition-timing-function: var(--ease-out), var(--ease-out);
+}
+
+/* Reduced motion: work.js shows and hides the panel without data-open, so the boxes are
+   simply there, full size. */
+@media (prefers-reduced-motion: reduce) {
+  .work-list__panel .work-list__filter {
+    --bubble: 1;
+    color: var(--background-color);
+    transition: none;
+  }
 }
 
 /* Hover keeps its own colours once the line is open. */
@@ -380,10 +401,12 @@ body[data-work-view='list'] .work-list[hidden] {
   }
 
   /* Grows from the corner above Close, the nearest (All, at the bottom) first, as the phone
-     menu opens from the header row outward; folds back the other way. */
+     menu opens from the header row outward; folds back the other way. The label keeps its
+     inset from the left edge, as in the menu. */
   .work-list__panel .work-list__filter {
-    clip-path: inset(100% 100% 0 0);
-    transition-delay: calc(var(--n, 0) * var(--fold-stagger));
+    justify-content: flex-start;
+    padding-inline: var(--gap) 0;
+    transition-delay: calc(var(--n, 0) * var(--fold-stagger)), 0s;
   }
 
   .work-list__filters[data-open]:not([data-closing]) .work-list__panel .work-list__filter {

@@ -252,6 +252,11 @@ body[data-page='project'] {
     height: var(--height-bubble);
     margin-block: calc((1em - var(--height-bubble)) / 2);
     margin-right: calc(-1 * var(--inline-gap));
+    /* The client's notes: the same visible gap from the last letter to the + as from the menu's
+       x to its label (about 17px): a label's inset (--gap) plus the 1.7px the menu's scaled x
+       sits further inside its box than this +. Inside the title's button, so the tap area
+       keeps its full size. */
+    margin-left: calc(var(--gap) + 1.7px);
   }
 
   :root body[data-page='project'] .site-header__name-plus svg {

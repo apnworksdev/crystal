@@ -480,9 +480,53 @@ function finishFiltersClose() {
   panel.hidden = true;
   panel.style.transition = '';
   panel.style.removeProperty('--bubble');
+  releaseFilters(panel);
   filters.removeAttribute('data-closing');
   if (openButton) openButton.hidden = false;
   if (closeButton) closeButton.hidden = true;
+}
+
+/**
+ * Each filter's box grows to its own full width, as the menu's links do (project-list.css).
+ * Measured at its natural size, labels and both insets, every time the panel opens, so it
+ * follows the font and the labels.
+ */
+function measureFilters(panel) {
+  panel.querySelectorAll('.work-list__filter').forEach((filter) => {
+    // Only properties that never transition, so a fold still running (reopened mid-close)
+    // turns back from where it is instead of snapping shut.
+    filter.style.cssText += ';width:max-content;height:auto;padding-inline:var(--gap)';
+    const width = filter.getBoundingClientRect().width;
+    ['width', 'height', 'padding-inline'].forEach((name) => filter.style.removeProperty(name));
+    filter.style.setProperty('--full', `${width}px`);
+  });
+}
+
+/**
+ * Holds each filter's --bubble where it is right now, with no transition, before the open or
+ * closed state changes. Turning a registered property back from the stylesheet alone gets
+ * stuck (as the header's links do), so the fold stayed open and snapped shut at the end.
+ */
+function pinFilters(panel) {
+  const boxes = [...panel.querySelectorAll('.work-list__filter')];
+  const values = boxes.map((box) => getComputedStyle(box).getPropertyValue('--bubble').trim() || '0');
+  boxes.forEach((box, index) => {
+    box.getAnimations().forEach((animation) => {
+      if (animation.transitionProperty === '--bubble') animation.cancel();
+    });
+    box.style.setProperty('transition-property', 'color');
+    box.style.setProperty('--bubble', values[index]);
+  });
+  return boxes;
+}
+
+/** Hands the filters back to the stylesheet's transitions, heading for `target` if given. */
+function releaseFilters(panel, target) {
+  panel.querySelectorAll('.work-list__filter').forEach((box) => {
+    box.style.removeProperty('transition-property');
+    if (target === undefined) box.style.removeProperty('--bubble');
+    else box.style.setProperty('--bubble', target);
+  });
 }
 
 function setFiltersOpen(open) {
@@ -500,6 +544,9 @@ function setFiltersOpen(open) {
     filters.removeAttribute('data-closing');
     panel.hidden = !open;
     panel.style.removeProperty('--bubble');
+    releaseFilters(panel);
+    // The boxes' widths come from --full, with reduced motion too.
+    if (open) measureFilters(panel);
     openButton.hidden = open;
     closeButton.hidden = !open;
     return;
@@ -513,6 +560,9 @@ function setFiltersOpen(open) {
     // Pin before data-open. Reversing --bubble from the stylesheet gets stuck.
     panel.style.transition = 'none';
     panel.style.setProperty('--bubble', '0');
+    const reopening = filters.hasAttribute('data-closing');
+    if (reopening) pinFilters(panel);
+    measureFilters(panel);
     filters.removeAttribute('data-closing');
     // The lines need one frame of their folded style after leaving display:none, or they
     // land open with no motion.
@@ -521,6 +571,8 @@ function setFiltersOpen(open) {
     panel.offsetHeight;
     panel.style.transition = '';
     panel.style.removeProperty('--bubble');
+    // Reopened mid-fold: each box turns back from where it is, to full size.
+    if (reopening) releaseFilters(panel, '1');
     return;
   }
 
@@ -528,11 +580,13 @@ function setFiltersOpen(open) {
   panel.getAnimations().forEach((animation) => animation.cancel());
   panel.style.transition = 'none';
   panel.style.setProperty('--bubble', current);
+  pinFilters(panel);
   filters.setAttribute('data-closing', '');
   filters.removeAttribute('data-open');
   panel.offsetHeight;
   panel.style.transition = '';
   panel.style.setProperty('--bubble', '0');
+  releaseFilters(panel, '0');
   if (parseFloat(current) === 0) finishFiltersClose();
 }
 

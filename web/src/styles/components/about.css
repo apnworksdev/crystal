@@ -363,11 +363,12 @@
 }
 
 .team-member__card {
+  --card-gap: 0.65rem;
   position: absolute;
   inset: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.65rem;
+  gap: var(--card-gap);
   padding: var(--gap);
   text-align: center;
   /* Behaviour: hidden, the card does not scroll, so a swipe over a photo scrolls the
@@ -389,6 +390,13 @@
 
 .team-member__track-label {
   display: block;
+}
+
+/* The client's notes: the name and the role read as two consecutive lines ("Tommy Phelan",
+   then "CEO" right under it), with the normal line spacing and no gap between them. The
+   description and track keep the card's gap. */
+.team-member__name + .team-member__position {
+  margin-top: calc(-1 * var(--card-gap));
 }
 
 /* Centred top to bottom; a text too long for the portrait starts at the top and scrolls,
@@ -477,6 +485,14 @@ main,
     --about-phone-w: calc(100vw - var(--margin) * 2 - var(--height-bubble) * 2 - var(--small-gap) * 2);
   }
 
+  /* Behaviour (the client's notes): the window fits the screen that is really visible, with the
+     browser's toolbar showing too (header.js measures it: --visible-h), so the head and its x
+     stay in view and the body scrolls inside it, down to Send. Added by Claude. */
+  .site-header[data-about],
+  .site-header[data-about] .about-panel:not([hidden]) {
+    height: calc(min(100dvh, var(--visible-h, 100dvh)) - var(--margin) * 2);
+  }
+
   .site-header[data-about] .site-header__toggle {
     order: 0;
   }
@@ -489,7 +505,8 @@ main,
      can't be animated, so closing leaves it in place. */
   body:is(:has([data-roulette]), :has([data-merch-reel]), [data-page='product'], :has([data-reel])) .site-header[data-about] {
     top: auto;
-    bottom: var(--margin);
+    /* Above whatever covers the bottom of the screen (a toolbar, the keyboard: header.js). */
+    bottom: calc(var(--margin) + var(--hidden-below, 0px));
     align-items: flex-end;
   }
 

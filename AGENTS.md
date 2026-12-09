@@ -61,10 +61,12 @@ scripts/      browser code (page.js: video autoplay, click-to-load Vimeo player;
               trackpad's sideways scroll, the arrows);
               wordmark.js: draws the wordmark into a canvas; logo-motion.js: the header logo canvas; on a project it
               moves while the video plays (its sound when it can be read, a random stand-in otherwise) and
-              stops when it pauses; on the mirror it follows the mic, with exactly the player's settings (same ×0.75 move, same settling); intro.js: the red intro with the wave, shrinking into the
+              stops when it pauses; on the mirror it follows the mic (the client's settings: 4× gain, `MIC_PREAMP` in lib/wordmark.js, and
+              analyser smoothing 0.8 in mirror.js, FFT 2048; the same ×0.75 move as the player); intro.js: the red intro with the wave, shrinking into the
               logo; slice-shift.js: the one picture effect (the studio's slice shift: upright strips that
               slide past each other, straight edges staying straight), shared by the mirror (camera) and the
-              player's »« button (on every video, off until clicked, loaded then). Still, as on their build:
+              player's »« button (on every video, on from the start and loaded when it first plays; a click
+              turns it off, and that holds through pause and resume). Still, as on their build:
               sound doesn't move the strips. WebGL, with soft cuts, for the camera or a
               file it can read; the same strips as an SVG filter on the player's wrapper for Vimeo or an
               unreadable file; motion.js: the motion curve for scripts, read from --ease-out;
@@ -132,7 +134,7 @@ web/src/styles/
 - **Opening motion** (menu, About, Home footer, stacks, page reveal) uses that curve with `--grow-duration`,
   `--fade-duration`, `--text-delay` (80ms: labels fade in that long after their box starts) and `--stagger`
   (30ms, the client's: the leftmost menu box first, each neighbour 30ms later; also the phone column and the
-  Work filters). Reuse these instead of new timings.
+  Work filters, whose boxes grow in width and height like the phone menu's, on their own `--bubble`). Reuse these instead of new timings.
 - **Closing uses the same curve.** The client's spec: menu, panels and filters open and close over 500ms on the
   same curve (`--ease-fold` and `--fold-duration` equal the opening values). The desktop footer's lines fade in
   200ms after it opens, 50ms apart (`--footer-stagger`), 300ms each, and all fade out together over 300ms.
@@ -177,7 +179,7 @@ web/src/styles/
 | `awards`, `award` | awards | `award__text`, `__char` (one per character, for the scramble), `__ceremony`, `__category`, `__work`, `__image`, `__year` |
 | `merch-reel` | merch page | `__stage`, `__stack`, `__card`, `__run` |
 | `product-strip` | product page. A row on desktop, a column on phone; the merch pile behind fades away as it opens | `__stage`, `__pile`, `__ghost`, `__track`, `__card`, `__run` |
-| `about-panel`, `team`, `team-member` | About panel in the header. There is no /about route. Desktop: News · About · Team windows, each with its own x (Team's sets `data-team-closed`). Team is 288px wide, its photo area `min(620px, 100dvh - 65px)` with two portraits (the client's reference). Get in touch and the footer's newsletter field always show; they send only once Site settings has an email | `about-panel__head`, `__team-head`, `__title`, `__tabs`, `__tab`, `__close`, `__text`, `__team-link`, `__contact`, `__email`, `__footer` (phone only), `team__list`, `team__scroll` (the thin white scroll line), `team-member__image` (the name shows over it on hover, focus or a tap), `__card`, `__name`, `__position`, `__description`, `__track`, `__track-label` |
+| `about-panel`, `team`, `team-member` | About panel in the header. There is no /about route. Desktop: News · About · Team windows, each with its own x (Team's sets `data-team-closed`). Team is 288px wide, its photo area `min(620px, 100dvh - 65px)` with two portraits (the client's reference). Get in touch and the footer's newsletter field always show; they send only once Site settings has an email. On a phone the window fits the visible screen (`--visible-h` and `--hidden-below`, set on the header by header.js from `visualViewport`), so the x and Send stay reachable with the browser's toolbar showing. Name and role on the portrait are two consecutive lines | `about-panel__head`, `__team-head`, `__title`, `__tabs`, `__tab`, `__close`, `__text`, `__team-link`, `__contact`, `__email`, `__footer` (phone only), `team__list`, `team__scroll` (the thin white scroll line), `team-member__image` (the name shows over it on hover, focus or a tap), `__card`, `__name`, `__position`, `__description`, `__track`, `__track-label` |
 | `mirror` | Hidden /mirror page, opened by three quick clicks (`CLICKS` in `mirror-trigger.js`) on the header logo. No header, footer or router | `__canvas`, `__video`, `__logo`, `__wordmark`, `__bar`, `__enter`, `__toggle`, `__slash`, `__close` |
 | `not-found` | 404 page (`404.css`) | `__title`, `__link` |
 | `rotate-notice` | Base layout. Covers every page but the project player on a phone held sideways (`rotate-notice.css`); portrait and desktop never see it | `__logo`, `__text` |

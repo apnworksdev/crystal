@@ -51,12 +51,12 @@ function unlockAudio() {
 function connectAudio(stream) {
   unlockAudio();
   if (!audioContext) return;
-  // The logo (logo-motion.js) listens. A raw phone mic is quiet, so a
-  // preamp (+24 dB) lets soft speech move it while a quiet room stays still. Never sent
-  // to the speakers.
+  // The logo (logo-motion.js) listens. A raw phone mic is quiet, so a preamp (4×, about
+  // +12 dB) lifts it, and the analyser smooths it more than a video's (0.8), so the word reacts
+  // to a voice without jitter (the client's settings). Never sent to the speakers.
   analyser = audioContext.createAnalyser();
   analyser.fftSize = 2048;
-  analyser.smoothingTimeConstant = 0.5;
+  analyser.smoothingTimeConstant = 0.8;
   audioSource = audioContext.createMediaStreamSource(stream);
   preamp = audioContext.createGain();
   preamp.gain.value = MIC_PREAMP;

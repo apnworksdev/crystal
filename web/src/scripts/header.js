@@ -612,23 +612,32 @@ function openAbout(moveFocus) {
   if (moveFocus) header.querySelector('[data-about-close]')?.focus();
 }
 
+/**
+ * The menu comes back as it was before About opened, without replaying its entrance (the
+ * client's notes): its boxes take their full size at once, where they were, and only the
+ * labels fade in, all together (one after another read as the entrance again). Called right
+ * after applyNav reopens it.
+ */
+function settleMenuAtOnce(header) {
+  if (!header) return;
+  bubbleTargets(header).forEach((target) => {
+    target.getAnimations().forEach((animation) => {
+      if (animation.transitionProperty === '--bubble' || animation.transitionProperty === 'margin-right') {
+        animation.finish();
+      } else if (animation.transitionProperty === 'color') {
+        animation.effect?.updateTiming({ delay: 0 });
+      }
+    });
+  });
+  header.querySelector('.site-header__nav')?.getAnimations().forEach((animation) => animation.finish());
+}
+
 function finishAboutClose(moveFocus) {
   if (!aboutOpen) return;
   const header = document.querySelector('.site-header');
   hideAbout();
   applyNav(true, moveFocus, undefined, { fromAbout: true });
-  // The menu comes back as it was before About opened: its boxes take their full size at
-  // once, and only the labels fade in. (Desktop: the strip has already narrowed onto it.)
-  if (header) {
-    bubbleTargets(header).forEach((target) => {
-      target.getAnimations().forEach((animation) => {
-        if (animation.transitionProperty === '--bubble' || animation.transitionProperty === 'margin-right') {
-          animation.finish();
-        }
-      });
-    });
-    header.querySelector('.site-header__nav')?.getAnimations().forEach((animation) => animation.finish());
-  }
+  settleMenuAtOnce(header);
   reopenArchiveBar();
 }
 
@@ -645,9 +654,10 @@ function closeAboutToNav(moveFocus) {
   const grow = growMs(header);
 
   // Desktop, as on the client's preview: the windows fold into one strip, then the strip
-  // turns back into the menu row. The menu opens as usual while the strip shrinks onto the
-  // About button's place, uncovering the other items as they grow. It used to narrow, empty,
-  // to the menu's width and then swap to the menu, which read as a strange extra step.
+  // shrinks onto the About button's place, uncovering the menu row, already back where it was
+  // (handBackStrip). It used to narrow, empty, to the menu's width and then swap to the menu,
+  // which read as a strange extra step, and later the menu regrew under it, which read as
+  // its entrance playing again (the client's notes).
   if (!phone.matches) {
     // News folds with About; it is put away when the strip hands back (handBackStrip).
     closeNewsFolding();
@@ -718,8 +728,10 @@ function handBackStrip(header, panel, moveFocus) {
 
   hideNewsNow();
   hideAbout();
-  // The menu opens with its own motion (applyNav), not finished at once.
+  // The menu is back in place at once, under the strip (settleMenuAtOnce); the strip then
+  // shrinks onto the About button, uncovering it, so nothing replays its entrance.
   applyNav(true, moveFocus, undefined, { fromAbout: true });
+  settleMenuAtOnce(header);
   reopenArchiveBar();
 
   // The strip ends exactly on the About button: it follows the button's live box as the
@@ -1665,3 +1677,26 @@ document.addEventListener('transitionend', (event) => {
     settleMenuClosed(header);
   }
 });
+
+/*
+ * The part of the screen that is really visible, for the phone About window (about.css): its
+ * height (--visible-h) and how much is covered at the bottom (--hidden-below), by the browser's
+ * toolbar or the keyboard while typing in Get in touch. 100dvh can still count the area behind
+ * Safari's toolbar, so the window ran under it (the client's notes). Set on the header, which
+ * stays across page changes (the router swaps the html element's attributes). Pinch-zoom
+ * changes neither.
+ */
+function trackVisibleScreen() {
+  const viewport = window.visualViewport;
+  const header = document.querySelector('.site-header');
+  if (!viewport || !header) return;
+  if (Math.abs(viewport.scale - 1) > 0.01) return;
+  const below = Math.max(0, document.documentElement.clientHeight - (viewport.offsetTop + viewport.height));
+  header.style.setProperty('--visible-h', `${Math.round(viewport.height)}px`);
+  header.style.setProperty('--hidden-below', `${Math.round(below)}px`);
+}
+
+window.visualViewport?.addEventListener('resize', trackVisibleScreen, { passive: true });
+window.visualViewport?.addEventListener('scroll', trackVisibleScreen, { passive: true });
+document.addEventListener('astro:after-swap', trackVisibleScreen);
+trackVisibleScreen();

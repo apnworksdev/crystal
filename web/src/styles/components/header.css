@@ -91,6 +91,20 @@
   display: none;
 }
 
+/* The client's notes: the name beside the + (Home's picked project, Merch's front product)
+   keeps the same visible gap from it as a menu label from the open x, about 17px. The + is
+   drawn 4.5px inside its box, the scaled x 6.2px, so the name's inset grows by the
+   difference, on both sides so the name stays centred in its box. */
+.site-header__project {
+  --plus-gap: calc(var(--inline-gap) + 4.7px);
+}
+
+@media not ((max-width: 48rem) or ((max-height: 30rem) and (pointer: coarse))) {
+  .site-header__project {
+    padding-inline: var(--plus-gap);
+  }
+}
+
 /* Home on desktop: the picked project's name may use the rest of the row, so it only ends
    in "…" when it really runs out of screen. 8rem covers the logo; the bubble is the +.
    Added by Claude at the owner's request. */
@@ -1259,6 +1273,8 @@ body[data-page='archive'] .site-header.is-archive-open:not([data-archive-tweenin
 
   body:is(:has([data-merch-reel]), :has([data-roulette])) .site-header__project {
     max-width: calc(100vw - var(--margin) * 2 - var(--height-bubble) * 2 - var(--small-gap) * 2);
+    /* Beside the + here too (see above). */
+    padding-inline: var(--plus-gap);
   }
 
   body:is(:has([data-roulette]), :has([data-merch-reel]), [data-page='product'], :has([data-reel])) .site-header:not([data-about]) {

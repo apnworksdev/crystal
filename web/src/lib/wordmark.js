@@ -332,7 +332,8 @@ export function audioLevel(state, smoothed, i) {
 /* ---------- Layout ---------- */
 
 export const DISPLAY_SMOOTH_RATE = 0.35 + (0.02 - 0.35) * 0.32;
-export const MIC_PREAMP = 16;
+// The mirror's mic: 4× linear gain into the analyser (the client's setting; it was 16×).
+export const MIC_PREAMP = 4;
 
 /**
  * The client's test for calmer loud passages: while sound plays (a project video, or the

@@ -621,8 +621,10 @@ export function setUpProject() {
   };
 
   // The »« button: the slice shift (slice-shift.js, the mirror page's effect) over the
-  // video while it plays, still as on the studio's build. Shown on every video, off until
-  // clicked, and only downloaded then. A file it can read is drawn through WebGL into the fx
+  // video while it plays, still as on the studio's build. Shown on every video and on from the
+  // start, the button showing it (the client's notes); it is downloaded when the video first
+  // plays. A click turns it off or on again, and that choice holds through pause and resume
+  // for as long as the page is open. A file it can read is drawn through WebGL into the fx
   // canvas, exactly as the mirror; a Vimeo player, or a file it can't read, gets the effect's
   // SVG filter.
   const fxButton = player?.querySelector('[data-player-fx]');
@@ -631,7 +633,7 @@ export function setUpProject() {
   let fxLoading = null;
   if (fxButton) {
     fxButton.hidden = !isVideo;
-    fxButton.setAttribute('aria-pressed', 'false');
+    fxButton.setAttribute('aria-pressed', String(isVideo));
   }
   // WebGL over a file, frame by frame. Switches to the filter for good if the picture
   // turns out to be unreadable.
