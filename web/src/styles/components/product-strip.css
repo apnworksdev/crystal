@@ -83,8 +83,9 @@ body:has([data-product-strip]) {
    there: the base width times the product's size, never wider than the screen. */
 .product-strip__card,
 .product-strip__ghost {
-  --card-w: min(min(62.9vw, 64vh) * var(--size, 1), 100vw - 24px);
-  width: var(--card-w);
+  --card-base: min(62.9vw, 64vh);
+  --pile-w: min(var(--card-base) * var(--size, 1), 100vw - 24px);
+  width: var(--pile-w);
 }
 
 .product-strip__card {
@@ -123,10 +124,18 @@ body:has([data-product-strip]) {
   height: 100%;
 }
 
-/* Phone: as wide as on the merch page (merch-reel.css), nearly the full width. */
+/* Phone: the pile behind keeps the merch page's sizes (merch-reel.css). The open product's
+   pictures are close-ups, at least 85% of the width whatever its size (the client's notes):
+   they grow from the product's size in the pile as it opens (--open, 0 to 1, set by
+   product-strip.js) and shrink back as it closes. A product already wider in the pile keeps
+   its size. */
 @media (max-width: 48rem), (max-height: 30rem) and (pointer: coarse) {
   .product-strip__card,
   .product-strip__ghost {
-    --card-w: 85vw;
+    --card-base: 85vw;
+  }
+
+  .product-strip__card {
+    width: calc(var(--pile-w) + max(0px, 85vw - var(--pile-w)) * var(--open, 1));
   }
 }

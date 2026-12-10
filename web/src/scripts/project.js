@@ -12,6 +12,7 @@ import { whenIntroDone } from './intro.js';
 import { startLogoMotion } from './logo-motion.js';
 import { createFilePlayback, createVimeoPlayback } from './playback.js';
 import { createWaveform, peaksFromMediaUrl, seededPeaks } from './waveform.js';
+import { placeScrollLine, watchScrollLine } from './scroll-line.js';
 
 const IDLE_MS = 3000;
 // The header travels to the bottom edge and becomes the player bar, and back, in step with
@@ -31,28 +32,36 @@ let headerSlide = 0;
 
 const PLAYER_OUT_MS = 160;
 let playerFade = null;
+let playerFaded = null;
 
-/** Fades the player bar out before a project is left, so it does not vanish in one frame. */
+/**
+ * Fades the player bar out before a project is left, so it does not vanish in one frame.
+ * A click asks for it, then the router asks again as it loads the next page: the second call
+ * gets the fade already under way. Starting it again put the bar back at full and faded it
+ * out twice.
+ */
 export function fadePlayerOut() {
   const player = document.querySelector('.site-header__player');
   if (!player || reducedMotion.matches || document.body.dataset.page !== 'project') return Promise.resolve();
-  playerFade?.cancel();
+  if (playerFade && playerFaded) return playerFaded;
   playerFade = player.animate([{ opacity: 1 }, { opacity: 0 }], {
     duration: PLAYER_OUT_MS,
     easing: 'ease-in',
     fill: 'forwards',
   });
   // A background tab may never start the animation. Leaving must not wait for it.
-  return Promise.race([
+  playerFaded = Promise.race([
     playerFade.finished.catch(() => {}),
     new Promise((resolve) => window.setTimeout(resolve, PLAYER_OUT_MS + 80)),
   ]);
+  return playerFaded;
 }
 
 /** The next page hides the player anyway. Drop the held fade so the next project starts clean. */
 export function clearPlayerFade() {
   playerFade?.cancel();
   playerFade = null;
+  playerFaded = null;
 }
 
 /** Where an in-site click came from. Read once on the next page. */
@@ -376,6 +385,29 @@ function clearPlayerChrome(player) {
   player.querySelector('[data-player-title]')?.setAttribute('aria-expanded', 'false');
 }
 
+/**
+ * The thin white line beside the details while there is more below (scroll-line.js), in the
+ * middle of the window's side inset. The details window persists with the header, so it is
+ * wired up once; it is placed again as the window opens, scrolls or changes size.
+ */
+const infoLineWatched = new WeakSet();
+
+function watchInfoLine(name) {
+  const info = name?.querySelector('[data-player-info]');
+  const line = name?.querySelector('[data-player-info-scroll]');
+  if (!info || !line) return;
+  const place = () => {
+    const inset = parseFloat(getComputedStyle(info).paddingRight) || 0;
+    // The text's right edge: the first block in the details spans their whole width.
+    placeScrollLine(line, info, info.firstElementChild, null, Math.floor(inset / 2));
+  };
+  if (!infoLineWatched.has(info)) {
+    infoLineWatched.add(info);
+    watchScrollLine(info, [info, name], place);
+  }
+  place();
+}
+
 export function setUpProject() {
   stop();
   slideHeader();
@@ -452,6 +484,7 @@ export function setUpProject() {
   if (infoClose) infoClose.hidden = true;
   if (infoHost) infoHost.hidden = true;
   name?.removeAttribute('data-open');
+  watchInfoLine(name);
   if (seekLabel) seekLabel.hidden = !isVideo;
   const playButton = player?.querySelector('[data-player-play]');
   if (playButton) playButton.hidden = !isVideo;

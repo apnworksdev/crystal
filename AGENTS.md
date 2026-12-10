@@ -142,9 +142,10 @@ web/src/styles/
   included (the client's notes). There is no Medium face any more. Magister Mono keeps its own cut.
 - **Archive is black and white:** archive.css sets `--background-color` to Lacquer and `--foreground-color` to
   Sleeve white on that page only, so the header, logo and footer follow.
-- **Window controls:** each x button is 21px wide, as on the studio's build; its icon is drawn at `scale: 1.1`, as big as
-  the menu's open x (the site owner's choice), so it spills about 1px either side. On a phone its tap
-  area reaches 10px further down (the window clips anything above or to the right).
+- **Window controls:** every x (the menu's, the player bar's, the project details', About, Team, News and the mirror's)
+  is a 24px square with the same padding, the client's notes: the icon is the bar's x (`M6.7 6.7L17.3 17.3…` in a
+  24 × 24 viewBox) drawn at `scale: 1.1`, as big as the menu's open x. On a phone a window's x has a tap
+  area reaching 10px further down (the window clips anything above or to the right).
 - **Utility classes come from `globals.css`:** `.sr-only` (visually hidden, still read by screen readers) and
   `.hidden`.
 
@@ -164,7 +165,7 @@ web/src/styles/
 
 | Block | Where | Elements |
 |---|---|---|
-| `site-header` | Base layout. The logo is drawn by `__wordmark` (a canvas); the SVG stays for no-JS. On a product page the price is plain text inside `__product-title`, beside the name; `__product` holds Buy. The project player's bar is `__player`; on a phone its `__name` is a fixed tab on the top edge (with `__name-plus`) and `__play` sits before the seek bar | `__logo`, `__wordmark`, `__nav`, `__link`, `__merch`, `__product-title`, `__product`, `__price`, `__buy`, `__player`, `__name`, `__name-text`, `__name-plus`, `__name-head`, `__name-title`, `__info`, `__info-close`, `__slot`, `__play`, `__seek`, `__time`, `__close` |
+| `site-header` | Base layout. The logo is drawn by `__wordmark` (a canvas); the SVG stays for no-JS. On a product page the price is plain text inside `__product-title`, beside the name; `__product` holds Buy. The project player's bar is `__player`; on a phone its `__name` is a fixed tab on the top edge: the title (`__name-label`) and the + (`__name-plus`) are two boxes, like a menu label and its ×; `__play` sits before the seek bar | `__logo`, `__wordmark`, `__nav`, `__link`, `__merch`, `__product-title`, `__product`, `__price`, `__buy`, `__player`, `__name`, `__name-text`, `__name-label`, `__name-plus`, `__name-head`, `__name-title`, `__info`, `__info-close`, `__slot`, `__play`, `__seek`, `__time`, `__close` |
 | `site-footer` | Base layout | `__link` |
 | `media` | Media.astro (no wrapper element) | `__image`, `__poster`, `__video`, `__play`, `__loop`, `__player` |
 | `news-panel` | NewsPanel.astro, in the header beside the logo. Opens only with About, closes on its own x or with About (no second copy) | `__head`, `__title`, `__close`, `__body`, `__images`, `__viewport` (the carousel's clip), `__track`, `__image` (one story, its pictures scrolling inside), `__photos`, `__text` (a text block in an item's body), `__scroll` (the thin white scroll line, placed by scroll-line.js), `__bar` (under the pictures: arrow, centred title, arrow), `__arrow`, `__titles`, `__item-title` |

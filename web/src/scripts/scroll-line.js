@@ -8,11 +8,12 @@
 // stay put while that scrolls.
 
 /**
- * Places `line` beside `column`, half a --gap to its right, over the visible part of
- * `scroller` (inside its padding, and under `head` when the scroller keeps a sticky head at
- * its top, as the desktop Team window does). Hides it when nothing scrolls or nothing shows.
+ * Places `line` beside `column`, half a --gap to its right (or `offset` px), over the visible
+ * part of `scroller` (inside its padding, and under `head` when the scroller keeps a sticky
+ * head at its top, as the desktop Team window does). Hides it when nothing scrolls or nothing
+ * shows.
  */
-export function placeScrollLine(line, scroller, column, head = null) {
+export function placeScrollLine(line, scroller, column, head = null, offset = null) {
   if (!line) return;
   // The line's positioned parent: top: 0 and left: 0 are measured from its padding box.
   const parent = line.offsetParent ?? line.parentElement;
@@ -44,7 +45,7 @@ export function placeScrollLine(line, scroller, column, head = null) {
   const height = Math.max(12, (track * scroller.clientHeight) / scroller.scrollHeight);
   const progress = scroller.scrollTop / (scroller.scrollHeight - scroller.clientHeight);
   const top = start - originTop + (track - height) * Math.min(1, Math.max(0, progress));
-  const left = column.getBoundingClientRect().right - originLeft + gap / 2;
+  const left = column.getBoundingClientRect().right - originLeft + (offset ?? gap / 2);
   // Behaviour: where the line sits and how tall it is follow the scroll.
   line.style.height = `${Math.round(height)}px`;
   line.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;

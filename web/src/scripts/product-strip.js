@@ -100,6 +100,9 @@ function draw() {
   // A card swaps sides at the far end of the loop: hidden just before. There are always
   // enough (MIN_CARDS) for that to happen well off screen.
   const reach = total / 2 - 0.05;
+  // On a phone the pictures grow from the product's size in the pile as it opens
+  // (product-strip.css). Set before the sizes are read.
+  root.style.setProperty('--open', open.toFixed(4));
   // Sizes first, then styles: reading a size after a style change forces the page to restyle,
   // once per card.
   const sizes = cards.map((card) => (column ? card.offsetHeight : card.offsetWidth));

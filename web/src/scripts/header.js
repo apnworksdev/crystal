@@ -569,7 +569,7 @@ function openAbout(moveFocus) {
     return;
   }
   clearAboutMotion();
-  clearStripGhost();
+  clearFoldGhost();
   // Desktop: the windows start as a strip over the open menu, so the menu turns into them,
   // and close back to its width. News stays in its own place beside them, so only the
   // menu's width counts.
@@ -675,30 +675,77 @@ function closeAboutToNav(moveFocus) {
     return;
   }
 
-  // Fold news with About.
-  closeNewsWithAbout();
-  // Phone: the windows fold away and hand straight back to the open menu, at full size and
-  // where it was, as the client asks. They used to narrow to one row and then regrow the
-  // column from it, which left only the logo and toggle showing for a moment.
-  panel.style.setProperty('--about-w-end', '1');
-  header.setAttribute('data-about-closing', '');
-  endAboutClose = (event) => {
-    if (event && (event.target !== panel || event.propertyName !== '--about')) return;
-    clearAboutMotion();
-    finishAboutClose(moveFocus);
-  };
-  panel.addEventListener('transitionend', endAboutClose);
-  // Fallback for a background tab, which never runs the transition.
-  aboutMotion = window.setTimeout(endAboutClose, grow + 100);
+  // Phone, as the client asks: the open menu is back at once, at full size and where it was,
+  // and the window folds away behind it onto the About button, as the desktop strip does. It
+  // used to fold first and only then bring the menu back, so for the length of the fold only
+  // the logo and the x showed, and the menu read as collapsing and opening again. News, when
+  // it is the open tab, goes at once with the window, as on desktop: closed with About's
+  // layout gone, it would fold in the header row instead.
+  const from = panel.getBoundingClientRect();
+  hideNewsNow();
+  finishAboutClose(moveFocus);
+  foldGhostOnto(header, from);
 }
 
-let stripGhost = null;
+/**
+ * A plain red box, `from` (a viewport rect), folding onto the About button's live box over
+ * one opening length, then taken away. Desktop and phone About closes both end with it. It sits
+ * at z-index 1, under the phone menu column (2 in header.css) and the desktop + (2 below), so
+ * the menu shows the whole time.
+ */
+function foldGhostOnto(header, from) {
+  const aboutLink = header.querySelector('[data-about-open]');
+  if (!aboutLink || from.width < 1) return;
+  clearFoldGhost();
+  const ghost = document.createElement('div');
+  ghost.setAttribute('aria-hidden', 'true');
+  // Behaviour styles, inline because the box only lives for this motion.
+  Object.assign(ghost.style, {
+    position: 'absolute',
+    zIndex: '1',
+    background: 'var(--foreground-color)',
+    pointerEvents: 'none',
+  });
+  header.append(ghost);
+  foldGhost = ghost;
+  const grow = growMs(header);
+  const t0 = performance.now();
+  // It follows the button's live box as the menu settles (the current section's button is
+  // narrower than its measured width, so a precomputed target landed a few pixels off).
+  const place = () => {
+    const box = header.getBoundingClientRect();
+    const to = aboutLink.getBoundingClientRect();
+    const e = uiEase(Math.min(1, (performance.now() - t0) / grow));
+    const mix = (a, b) => a + (b - a) * e;
+    const top = mix(from.top, to.top);
+    const left = mix(from.left, to.left);
+    ghost.style.top = `${top - box.top}px`;
+    ghost.style.left = `${left - box.left}px`;
+    ghost.style.width = `${Math.max(0, mix(from.right, to.right) - left)}px`;
+    ghost.style.height = `${Math.max(0, mix(from.bottom, to.bottom) - top)}px`;
+  };
+  const done = () => {
+    if (foldGhost === ghost) clearFoldGhost();
+  };
+  place();
+  const frame = () => {
+    if (foldGhost !== ghost) return;
+    place();
+    if (performance.now() - t0 < grow) requestAnimationFrame(frame);
+    else done();
+  };
+  requestAnimationFrame(frame);
+  // A background tab never runs the frames: take the box away anyway.
+  window.setTimeout(done, grow + 150);
+}
+
+let foldGhost = null;
 let stripToggle = null;
 
-/** Takes away the strip from a desktop About close, and the +'s temporary stacking. */
-function clearStripGhost() {
-  stripGhost?.remove();
-  stripGhost = null;
+/** Takes away the folding box of an About close (foldGhostOnto), and the +'s temporary stacking. */
+function clearFoldGhost() {
+  foldGhost?.remove();
+  foldGhost = null;
   if (stripToggle) {
     stripToggle.style.position = '';
     stripToggle.style.zIndex = '';
@@ -734,56 +781,14 @@ function handBackStrip(header, panel, moveFocus) {
   settleMenuAtOnce(header);
   reopenArchiveBar();
 
-  // The strip ends exactly on the About button: it follows the button's live box as the
-  // menu grows (the current section's button is narrower than its measured width, so a
-  // precomputed target landed a few pixels off).
-  const aboutLink = header.querySelector('[data-about-open]');
+  // The strip shrinks onto the About button. The + stays on top of it as it travels with
+  // the growing row (a behaviour style, only for this motion).
   const toggle = header.querySelector('.site-header__toggle');
-  if (!aboutLink || !toggle) return;
-
-  clearStripGhost();
-  const ghost = document.createElement('div');
-  ghost.setAttribute('aria-hidden', 'true');
-  Object.assign(ghost.style, {
-    position: 'absolute',
-    zIndex: '1',
-    top: '0px',
-    height: `${logo.height}px`,
-    background: 'var(--foreground-color)',
-    pointerEvents: 'none',
-  });
-  // Behaviour styles, inline because the strip only lives for this motion: it is the menu's
-  // red, and the + stays on top of it as it travels with the growing row.
+  if (!toggle) return;
+  foldGhostOnto(header, new DOMRect(stripLeft, logo.top, stripRight - stripLeft, logo.height));
   toggle.style.position = 'relative';
   toggle.style.zIndex = '2';
   stripToggle = toggle;
-  header.append(ghost);
-  stripGhost = ghost;
-  const grow = growMs(header);
-  const t0 = performance.now();
-  const place = () => {
-    const box = header.getBoundingClientRect();
-    const to = aboutLink.getBoundingClientRect();
-    const e = uiEase(Math.min(1, (performance.now() - t0) / grow));
-    const left = stripLeft + (to.left - stripLeft) * e;
-    const right = stripRight + (to.right - stripRight) * e;
-    ghost.style.top = `${logo.top - box.top}px`;
-    ghost.style.left = `${left - box.left}px`;
-    ghost.style.width = `${Math.max(0, right - left)}px`;
-  };
-  const done = () => {
-    if (stripGhost === ghost) clearStripGhost();
-  };
-  place();
-  const frame = () => {
-    if (stripGhost !== ghost) return;
-    place();
-    if (performance.now() - t0 < grow) requestAnimationFrame(frame);
-    else done();
-  };
-  requestAnimationFrame(frame);
-  // A background tab never runs the frames: take the strip away anyway.
-  window.setTimeout(done, grow + 150);
 }
 
 // A product handing its title back to the Merch page has already slid it into place

@@ -528,20 +528,10 @@ body[data-page='product'] .site-header[data-product-morph]:not([data-about]) .si
   height: var(--height-bubble);
 }
 
-/* As wide as the x it draws (21px), like the studio's controls. */
-.site-header__info-close {
-  width: 21px;
-}
-
-.site-header__close svg {
-  width: 24px;
-  height: 24px;
-  /* As big as the menu's x (the toggle's scale). */
-  scale: 1.1;
-}
-
+/* The client's notes: every x has the same padding, a 24px square like the player bar's. */
+.site-header__close svg,
 .site-header__info-close svg {
-  width: 21px;
+  width: 24px;
   height: 24px;
   /* As big as the menu's x (the toggle's scale). */
   scale: 1.1;
@@ -722,8 +712,14 @@ body[data-page='project'] .site-header__name[data-open] {
   background: transparent;
 }
 
-body[data-page='project'] .site-header__name[data-open] > :is(.site-header__name-head, .site-header__info) {
+/* The client's notes: the x is its own box, 1px from the title, as the menu's x sits beside
+   its labels. */
+body[data-page='project'] .site-header__name[data-open] :is(.site-header__name-title, .site-header__info-close, .site-header__info) {
   background: var(--foreground-color);
+}
+
+body[data-page='project'] .site-header__name[data-open] .site-header__name-title {
+  align-self: stretch;
 }
 
 body[data-page='project'] .site-header__info {
@@ -738,6 +734,24 @@ body[data-page='project'] .site-header__info {
 
 body[data-page='project'] .site-header__info[hidden],
 body[data-page='project'] .site-header__info-close[hidden] {
+  display: none;
+}
+
+/* The thin white line beside the details while there is more below, as beside the News
+   pictures and the Team portraits. Browsers hide styled scrollbars, so scroll-line.js sizes
+   it and moves it with the scroll, in the middle of the window's side inset. Added by Claude
+   at the client's request: restyle freely. */
+.site-header__info-scroll {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  width: 1px;
+  background: var(--background-color);
+  pointer-events: none;
+}
+
+.site-header__info-scroll[hidden] {
   display: none;
 }
 
@@ -1012,7 +1026,9 @@ body[data-page='archive'] .site-header.is-archive-open:not([data-archive-tweenin
    with a 1px red line. Buy, outlined, fills instead. Added by Claude: restyle freely. */
 @media (hover: hover) {
   .site-header__toggle:is(:hover, :focus-visible),
-  .site-header__info-close:is(:hover, :focus-visible),
+  /* Open, the x carries the window's red (see the rule beside .site-header__name[data-open]):
+     the hover has to outrank it. */
+  body[data-page='project'] .site-header__name[data-open] .site-header__info-close:is(:hover, :focus-visible),
   body[data-page='project'] :is(.site-header__close, .site-header__slot):is(:hover, :focus-visible) {
     background-color: var(--background-color);
     color: var(--foreground-color);

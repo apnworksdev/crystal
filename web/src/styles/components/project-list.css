@@ -185,9 +185,11 @@ body[data-work-view='list'] .work-list[hidden] {
   display: none;
 }
 
-/* [data-shown]: the row whose picture the still shows keeps this look after the pointer
-   leaves (work.js). Added by Claude. */
-.work-list__row:hover,
+/* [data-shown]: the row whose picture the still shows, set by work.js as the pointer moves
+   over a row or the rows scroll under a still pointer, and kept after the pointer leaves.
+   Behaviour: no :hover here. A browser only moves :hover when the mouse moves, so with the
+   rows scrolling under a still pointer the old row stayed lit beside the new one. Added by
+   Claude. */
 .work-list__row:focus-visible,
 .work-list__row[data-shown] {
   --row-line: var(--foreground-color);

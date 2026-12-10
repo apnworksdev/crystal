@@ -233,6 +233,14 @@ body[data-page='project'] {
     min-height: var(--height-bubble);
   }
 
+  /* The client's notes: the + is its own square box beside the title, as the menu's x sits
+     beside its labels (the same 1px gap and size). Closed, the tab has no background of its
+     own: the title and the + each carry one. Both stay inside the title's button, so the
+     whole tab still opens the details. */
+  :root body[data-page='project'] .site-header__name:not([data-open]) {
+    background: transparent;
+  }
+
   :root body[data-page='project'] .site-header__name-text:not([hidden]) {
     display: flex;
     align-items: flex-start;
@@ -244,24 +252,35 @@ body[data-page='project'] {
     text-overflow: clip;
   }
 
-  /* The +, centred on the first line of the title. */
+  /* The title's button: its label and + carry the padding and backgrounds. */
+  :root body[data-page='project'] .site-header__name-text:has(> .site-header__name-label):not([hidden]) {
+    padding: 0;
+  }
+
+  /* The plain title, shown when a project has no details to open: one box of its own. */
+  :root body[data-page='project'] .site-header__name-text:not(:has(> .site-header__name-label)) {
+    background: var(--foreground-color);
+  }
+
+  :root body[data-page='project'] .site-header__name-label {
+    padding: calc((var(--height-bubble) - 1em) / 2) var(--inline-gap);
+    background: var(--foreground-color);
+  }
+
   :root body[data-page='project'] .site-header__name-plus {
     display: flex;
     flex: none;
+    align-items: center;
+    justify-content: center;
     width: var(--height-bubble);
     height: var(--height-bubble);
-    margin-block: calc((1em - var(--height-bubble)) / 2);
-    margin-right: calc(-1 * var(--inline-gap));
-    /* The client's notes: the same visible gap from the last letter to the + as from the menu's
-       x to its label (about 17px): a label's inset (--gap) plus the 1.7px the menu's scaled x
-       sits further inside its box than this +. Inside the title's button, so the tap area
-       keeps its full size. */
-    margin-left: calc(var(--gap) + 1.7px);
+    background: var(--foreground-color);
   }
 
+  /* The icon at the toggle's size (24px), so the + matches the menu's. */
   :root body[data-page='project'] .site-header__name-plus svg {
-    width: 100%;
-    height: 100%;
+    width: 24px;
+    height: 24px;
   }
 
   :root body[data-page='project'] .site-header__name-text[aria-expanded='true'] .site-header__name-plus {

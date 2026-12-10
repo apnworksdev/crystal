@@ -60,19 +60,19 @@ body:has([data-merch-reel]) {
 }
 
 .merch-reel__card {
-  /* Each product is as wide as the base times its size (Studio: 1 is a cap, 2 a tote), and
-     never wider than the screen less 24px. The base is a cap's width: 44% of the screen
-     height, or 62.9% of the width on a narrow screen. Its height follows its shape, so a
-     tall product can reach past the screen. All as in the reference. */
-  --card-w: min(min(62.9vw, 64vh) * var(--size, 1), 100vw - 24px);
-  width: var(--card-w);
+  /* Each product is the base width times its size (Studio), the way a font size is a base
+     times a scale, and never wider than the screen less 24px. The base, size 1: 62.9% of the
+     width or 64% of the height, whichever is smaller, as in the reference. Its height follows
+     its shape. */
+  --card-base: min(62.9vw, 64vh);
+  width: min(var(--card-base) * var(--size, 1), 100vw - 24px);
 }
 
-/* Phone: every product nearly fills the width, whatever its size. product-strip.css matches
-   it, so a product opens at the same size. */
+/* Phone: the base is 85% of the width, so size 1 nearly fills the screen and every other
+   product keeps its size against it (the client's notes). product-strip.css matches it. */
 @media (max-width: 48rem), (max-height: 30rem) and (pointer: coarse) {
   .merch-reel__card {
-    --card-w: 85vw;
+    --card-base: 85vw;
   }
 }
 

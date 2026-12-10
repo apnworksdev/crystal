@@ -112,9 +112,9 @@
   width: var(--height-bubble);
 }
 
-/* As wide as the x it draws (21px), as on the studio's build. */
+/* The client's notes: every x has the same padding, a 24px square like the player bar's. */
 .mirror__close {
-  width: 21px;
+  width: var(--height-bubble);
 }
 
 .mirror__toggle[aria-pressed='false'] {
@@ -136,7 +136,7 @@
 }
 
 .mirror__close svg {
-  width: 21px;
+  width: 24px;
   height: 24px;
   /* As big as the menu's x (the toggle's scale). */
   scale: 1.1;

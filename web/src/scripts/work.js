@@ -913,6 +913,15 @@ document.addEventListener(
   },
   { passive: true },
 );
+// A wheel says where the pointer is too, so the rows follow it even when it has not moved
+// since the page opened (it can rest over the list from before the list appeared).
+document.addEventListener(
+  'wheel',
+  (event) => {
+    pointerAt = { x: event.clientX, y: event.clientY };
+  },
+  { passive: true },
+);
 document.documentElement.addEventListener('pointerleave', () => {
   pointerAt = null;
 });

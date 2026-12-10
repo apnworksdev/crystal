@@ -201,7 +201,8 @@
   flex: 1 1 auto;
   flex-direction: column;
   min-height: 0;
-  padding-top: var(--margin);
+  /* The client's notes: 10px under the header's divider, the same as the side padding. */
+  padding-top: var(--gap);
   padding-bottom: var(--margin);
 }
 
@@ -219,14 +220,13 @@
 }
 
 .about-panel__close {
-  /* As wide as the x it draws (21px), like the studio's controls: a 24px box left more room
-     either side of it than the other controls have. */
-  width: 21px;
+  /* The client's notes: every x has the same padding, a 24px square like the player bar's. */
+  width: var(--height-bubble);
   height: var(--height-bubble);
 }
 
 .about-panel__close svg {
-  width: 21px;
+  width: 24px;
   height: 24px;
   /* As big as the menu's x (the toggle's scale). */
   scale: 1.1;

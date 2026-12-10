@@ -171,13 +171,13 @@
 }
 
 .news-panel__close {
-  /* As wide as the x it draws (21px), like the studio's controls. */
-  width: 21px;
+  /* The client's notes: every x has the same padding, a 24px square like the player bar's. */
+  width: var(--height-bubble);
 }
 
-/* The client's controls: 1px outlines drawn at their own size (21 × 24 for a window's x). */
+/* The client's controls: 1px outlines drawn at their own size. */
 .news-panel__close svg {
-  width: 21px;
+  width: 24px;
   height: 24px;
   /* As big as the menu's x (the toggle's scale). */
   scale: 1.1;
@@ -273,6 +273,11 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
+  /* Behaviour (the client's notes): a story scrolls up and down by itself, so the viewport's
+     pan-y above stopped applying inside it, and a phone could keep a sideways swipe for this
+     scroll instead of handing it to the carousel. Up and down stay native here; sideways goes
+     to the carousel. Added by Claude. */
+  touch-action: pan-y pinch-zoom;
 }
 
 .news-panel__photos::-webkit-scrollbar {

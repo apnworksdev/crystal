@@ -165,7 +165,7 @@ const pageKind = player
                 hidden
                 aria-expanded="false"
                 aria-controls="project-info"
-              ><span data-player-title-text></span><span class="site-header__name-plus" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4.5V19.5M4.5 12H19.5" stroke="currentColor" stroke-width="1" fill="none"></path></svg></span></button>
+              ><span class="site-header__name-label" data-player-title-text></span><span class="site-header__name-plus" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4.5V19.5M4.5 12H19.5" stroke="currentColor" stroke-width="1" fill="none"></path></svg></span></button>
               <span class="site-header__name-text" data-player-label hidden></span>
             </h1>
             <button
@@ -175,10 +175,12 @@ const pageKind = player
               hidden
               aria-label="Close details"
             >
-              <svg viewBox="0 0 21 24" aria-hidden="true"><path d="M5 6.5L16 17.5M16 6.5L5 17.5" stroke="currentColor" stroke-width="1" fill="none"></path></svg>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.7 6.7L17.3 17.3M17.3 6.7L6.7 17.3" stroke="currentColor" stroke-width="1" fill="none"></path></svg>
             </button>
           </div>
           <div class="site-header__info" id="project-info" data-player-info hidden></div>
+          {/* The thin white line beside the details while there is more below (scroll-line.js). */}
+          <span class="site-header__info-scroll" data-player-info-scroll aria-hidden="true" hidden></span>
         </div>
         {/* The slice shift over the video (project.js, slice-shift.js), as on the mirror page. Off until clicked. */}
         <button class="site-header__slot" type="button" data-player-fx aria-pressed="true" aria-label="Slice shift effect"><span class="site-header__slot-icon" aria-hidden="true">»«</span></button>
