@@ -1,0 +1,63 @@
+/* Privacy and Cookies pages. Added by Claude so the policy text is readable: one centred
+   column in the site's red, the serif for headings and the mono for the body, with only
+   tokens from variables.css. Restyle freely. */
+
+.legal {
+  box-sizing: border-box;
+  max-width: 40rem;
+  margin-inline: auto;
+  padding: var(--margin) var(--margin) calc(var(--big-gap) * 2);
+  color: var(--foreground-color);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-list);
+  font-weight: var(--font-weight-mono);
+  line-height: 1.5;
+}
+
+.legal .page-title {
+  margin: 0 0 var(--gap);
+  font-family: var(--font-family);
+  font-size: calc(var(--font-size) * 2);
+  font-weight: var(--font-weight);
+  line-height: var(--line-height);
+}
+
+.legal h2,
+.legal h3 {
+  margin: var(--big-gap) 0 var(--gap);
+  font-family: var(--font-family);
+  font-size: var(--font-size);
+  font-weight: var(--font-weight);
+  line-height: var(--line-height);
+}
+
+.legal h3 {
+  margin-top: calc(var(--margin) * 1.5);
+}
+
+.legal p,
+.legal ul {
+  margin: 0 0 var(--gap);
+}
+
+.legal ul {
+  padding-left: var(--margin);
+  list-style: disc;
+}
+
+.legal li + li {
+  margin-top: calc(var(--gap) / 2);
+}
+
+.legal a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.legal strong {
+  font-weight: 700;
+}
+
+.legal__updated {
+  opacity: 0.6;
+}

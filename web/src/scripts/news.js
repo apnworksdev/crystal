@@ -163,7 +163,6 @@ function finishClose() {
   const header = panel?.closest('.site-header');
   header?.removeAttribute('data-news');
   header?.removeAttribute('data-news-closing');
-  header?.removeAttribute('data-news-folding');
   if (panel) {
     panel.hidden = true;
     panel.inert = true;
@@ -198,31 +197,9 @@ function close() {
   window.setTimeout(end, grow * 2 + 100);
 }
 
-/**
- * Desktop About closing: News folds up and down with it but keeps its width, so the two
- * become one strip. header.js then puts it away (hideNewsNow) as the strip turns back into
- * the menu row.
- */
-export function closeNewsFolding() {
-  const header = panel?.closest('.site-header');
-  if (!header || !panel || panel.hidden) return;
-  // Already closing on its own x: let that finish rather than widening it back out.
-  if (header.hasAttribute('data-news-closing')) return;
-  openedWithAbout = false;
-  header.setAttribute('data-news-folding', '');
-  header.setAttribute('data-news-closing', '');
-  announceMotion();
-}
-
-function isFolding() {
-  return Boolean(panel?.closest('.site-header')?.hasAttribute('data-news-folding'));
-}
-
 /** About opened: News opens beside it, with About's motion, and closes with it later. */
 export function openNewsWithAbout() {
   if (!panel || onProject()) return;
-  // Reopened while a fold was still in progress: start from closed.
-  if (isFolding()) finishClose();
   openedWithAbout = true;
   if (!panel.hidden) {
     // Phone: About reopened while News was still closing with it. Open it back out from where
@@ -240,12 +217,6 @@ export function openNewsWithAbout() {
 
 /** About is closing: fold news only if it was opened with About. */
 export function closeNewsWithAbout() {
-  // Folded with About's desktop close but not yet handed back (a page link, or About
-  // dismissed mid-fold): put it away now, so it never stays behind as a folded strip.
-  if (isFolding()) {
-    hideNewsNow();
-    return;
-  }
   if (!openedWithAbout || !panel || panel.hidden) {
     openedWithAbout = false;
     return;

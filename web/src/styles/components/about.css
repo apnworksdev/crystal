@@ -43,8 +43,9 @@
 /* Closing folds on the closing curve (--ease-fold), like the menu: no slow tail. */
 .site-header[data-about][data-about-closing] .about-panel {
   --about: 0;
-  /* Narrows exactly to the menu's width (header.js sets --about-w-end), so it ends there. */
-  --about-w: var(--about-w-end, 0);
+  /* Leaving the page from About (leaveAbout in header.js). Back to the menu, the desktop
+     windows close onto the About tab instead (foldWindowsOnto). */
+  --about-w: 0;
   transition-duration: var(--fold-duration), var(--fold-duration);
   transition-timing-function: var(--ease-fold), var(--ease-fold);
   transition-delay: 0s, calc(var(--fold-duration) * var(--ease-landed));
@@ -76,7 +77,10 @@
    x included, fits. */
 @media not ((max-width: 48rem) or ((max-height: 30rem) and (pointer: coarse))) {
   .site-header[data-about][data-news] {
-    --about-col: min(22rem, calc((100vw - var(--margin) * 2 - 8rem - var(--small-gap)) / 3));
+    /* News and About share what Team's fixed width (--team-col, below) leaves. Splitting the
+       row in three as if Team were their width pushed Team and the + off the right edge
+       under about 1000px (an upright iPad). Added by Claude: a fit fix, restyle freely. */
+    --about-col: min(22rem, calc((100vw - var(--margin) * 2 - 8rem - var(--small-gap) * 2 - var(--team-col, 288px)) / 2));
   }
 }
 

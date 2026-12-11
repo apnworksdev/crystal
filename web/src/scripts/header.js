@@ -2,7 +2,7 @@
 // survive page transitions. setUpHeader runs again after each swap.
 
 import { collapseArchive, reopenArchiveBar } from './archive.js';
-import { closeNewsFolding, closeNewsWithAbout, dismissNews, hideNewsNow, openNewsWithAbout } from './news.js';
+import { closeNewsWithAbout, dismissNews, hideNewsNow, openNewsWithAbout } from './news.js';
 import { clearFooterReveal, footerIsRaised, homeFooterTop, lowerFooter, raiseFooter } from './footer-reveal.js';
 import { landedMs, uiEase, uiEasing } from './motion.js';
 import { placeScrollLine, watchScrollLine } from './scroll-line.js';
@@ -350,7 +350,6 @@ export function leaveAbout() {
   clearAboutMotion();
   closeNewsWithAbout();
   if (panel.dataset.menuWidth) panel.style.setProperty('--about-from', '0px');
-  panel.style.removeProperty('--about-w-end');
   header.setAttribute('data-about-closing', '');
   return new Promise((resolve) => {
     const finish = () => {
@@ -460,19 +459,73 @@ function showAboutTab(panel, tab) {
   tabSwap = swap;
 }
 
+/**
+ * Runs `end` once a window's motion is over: on its last frame normally (onfinish, set by the
+ * caller), and after `ms` as a fallback for a background tab, which never runs animations.
+ * While `animation` still plays (slowed down in DevTools) or is held, the fallback keeps waiting.
+ * Returns a cancel function.
+ */
+function endAfter(animation, ms, end) {
+  let timer = 0;
+  const check = () => {
+    // Running, or held still by the About close (foldWindowsOnto), which ends it itself.
+    if (!document.hidden && ['running', 'paused'].includes(animation.playState)) timer = window.setTimeout(check, 100);
+    else end();
+  };
+  timer = window.setTimeout(check, ms + 100);
+  return () => window.clearTimeout(timer);
+}
+
+/**
+ * Desktop: About's and Team's own x close their window as News's own x does (news.css), so
+ * all three close the same way: the text fades out, the window folds up and down to a
+ * header-high strip, and once that has landed it narrows to nothing. This starts the fade and
+ * the fold on `element` and returns them with the delay and length for its narrowing.
+ */
+function foldLikeNews(header, element, contents) {
+  const style = getComputedStyle(header);
+  const seconds = (name, fallback) => parseFloat(style.getPropertyValue(name)) * 1000 || fallback;
+  const fold = seconds('--fold-duration', 500);
+  const fade = seconds('--fade-duration', 300);
+  const bubble = parseFloat(style.getPropertyValue('--height-bubble')) || 24;
+  const half = Math.max(0, (element.getBoundingClientRect().height - bubble) / 2);
+  const easing = uiEasing();
+  const animations = [
+    element.animate([{ clipPath: 'inset(0px 0px 0px 0px)' }, { clipPath: `inset(${half}px 0px ${half}px 0px)` }], {
+      duration: fold,
+      easing,
+      fill: 'forwards',
+    }),
+    ...contents.map((child) => child.animate([{ opacity: 1 }, { opacity: 0 }], { duration: fade, easing, fill: 'forwards' })),
+  ];
+  return { animations, narrow: { delay: landedMs(fold), duration: fold, easing, fill: 'backwards' } };
+}
+
 let teamMotion = null;
 
 function endTeamMotion(panel) {
   if (!teamMotion) return;
-  window.clearTimeout(teamMotion.timer);
-  teamMotion.animation.cancel();
-  if (teamMotion.closing) panel?.setAttribute('data-team-closed', '');
+  teamMotion.stop();
+  teamMotion.animations.forEach((animation) => animation.cancel());
+  const closed = teamMotion.closing;
+  if (closed) panel?.setAttribute('data-team-closed', '');
   teamMotion = null;
+  // Its scroll line was put away for the fold (placeTeamLine): back if Team stayed open.
+  if (!closed) placeTeamLine(panel);
 }
 
 /** Desktop: Team is a window of its own beside About. Its x folds just it away, and "Meet
     our team" in About brings it back. The row narrows or widens on the opening curve. */
 function setTeamOpen(panel, open) {
+  // "Meet our team" while Team is still folding away on its own x: the fold plays back from
+  // where it is, so Team unfolds the way it went. Mid-fold it isn't marked closed yet, so the
+  // check below ignored the click and Team closed anyway.
+  if (open && teamMotion?.closing) {
+    teamMotion.closing = false;
+    teamMotion.unfolding = true;
+    teamMotion.animations.forEach((animation) => animation.reverse());
+    return;
+  }
   if (!panel || panel.hasAttribute('data-team-closed') !== open) return;
   endTeamMotion(panel);
   const header = panel.closest('.site-header');
@@ -483,9 +536,20 @@ function setTeamOpen(panel, open) {
   // Closing keeps the team showing while the row narrows over it, then takes it away.
   if (!open) panel.removeAttribute('data-team-closed');
   const ms = parseFloat(getComputedStyle(header).getPropertyValue('--grow-duration')) * 1000 || 500;
-  // Opening and closing share the site's curve (--ease-out) and length.
-  const animation = panel.animate([{ width: `${from}px` }, { width: `${to}px` }], { duration: ms, easing: uiEasing() });
-  teamMotion = { animation, closing: !open, timer: window.setTimeout(() => endTeamMotion(panel), ms) };
+  // Opening grows the row on the site's curve (--ease-out). Closing is News's close (foldLikeNews).
+  const team = panel.querySelector('.about-panel__team');
+  const folding = !open && team
+    ? foldLikeNews(header, team, [...team.querySelectorAll(':scope > .about-panel__team-head > *, :scope > .team__list, :scope > .team__scroll')])
+    : null;
+  const options = folding ? folding.narrow : { duration: ms, easing: uiEasing() };
+  const animation = panel.animate([{ width: `${from}px` }, { width: `${to}px` }], options);
+  const animations = [animation, ...(folding?.animations || [])];
+  const total = (options.delay || 0) + options.duration;
+  teamMotion = { animations, closing: !open, stop: endAfter(animation, total, () => endTeamMotion(panel)) };
+  if (!open) placeTeamLine(panel);
+  // Ends on the motion's own last frame. A timer alone often came a frame late, and for that
+  // frame the row was back at full width.
+  animation.onfinish = () => endTeamMotion(panel);
   if (open) {
     teamMotion.closing = false;
     panel.querySelector('.about-panel__team')?.scrollTo(0, 0);
@@ -495,6 +559,14 @@ function setTeamOpen(panel, open) {
 /** The thin white line beside the team portraits while there are more below (scroll-line.js). */
 function placeTeamLine(panel) {
   const team = panel?.querySelector('.about-panel__team');
+  // Team folding away on its own x: its line sits outside the window (on the panel), so the
+  // fold can't cover it, and it hung beside the closing window. It goes at once instead, and
+  // comes back once Team has unfolded (endTeamMotion) if "Meet our team" stops the fold.
+  if (teamMotion?.closing || teamMotion?.unfolding) {
+    const line = panel?.querySelector('[data-team-scroll]');
+    if (line) line.hidden = true;
+    return;
+  }
   placeScrollLine(
     panel?.querySelector('[data-team-scroll]'),
     team,
@@ -516,6 +588,9 @@ function watchTeamLine(header) {
 
 /** Desktop: Team has a window of its own and it is showing. */
 function teamWindowOpen(panel) {
+  // One already folding away on its own x counts as closed: About's x then closes everything,
+  // instead of leaving About open with no window showing.
+  if (teamMotion?.closing) return false;
   return Boolean(panel?.querySelector('.about-panel__team')) && !panel.hasAttribute('data-team-closed');
 }
 
@@ -523,7 +598,7 @@ let copyMotion = null;
 
 function endCopyMotion(panel) {
   if (!copyMotion) return;
-  window.clearTimeout(copyMotion.timer);
+  copyMotion.stop();
   copyMotion.animations.forEach((animation) => animation.cancel());
   if (copyMotion.closing) panel?.setAttribute('data-copy-closed', '');
   copyMotion = null;
@@ -545,17 +620,38 @@ function setCopyOpen(panel, open) {
   if (!open) panel.removeAttribute('data-copy-closed');
   const ms = growMs(header);
   const gap = parseFloat(getComputedStyle(header).getPropertyValue('--small-gap')) || 1;
-  const shut = { width: '0px', minWidth: '0px', marginRight: `${-gap}px`, opacity: 0 };
-  const shown = { width: `${copyWidth || to - from}px`, minWidth: '0px', marginRight: '0px', opacity: 1 };
-  const options = { duration: ms, easing: uiEasing() };
+  const full = `${copyWidth || to - from}px`;
+  // Opening widens and fades it in on the site's curve. Closing is News's close (foldLikeNews):
+  // it doesn't fade as a whole, only its text, before it folds and narrows.
+  const folding = open
+    ? null
+    : foldLikeNews(header, copy, [...copy.querySelectorAll(':scope > .about-panel__head > *, :scope > .about-panel__body > *')]);
+  const shut = { width: '0px', minWidth: '0px', marginRight: `${-gap}px`, ...(open ? { opacity: 0 } : {}) };
+  const shown = { width: full, minWidth: '0px', marginRight: '0px', ...(open ? { opacity: 1 } : {}) };
+  const options = folding ? folding.narrow : { duration: ms, easing: uiEasing() };
+  const animations = [
+    panel.animate([{ width: `${from}px` }, { width: `${to}px` }], options),
+    copy.animate(open ? [shut, shown] : [shown, shut], options),
+    ...(folding?.animations || []),
+  ];
+  const total = (options.delay || 0) + options.duration;
   copyMotion = {
     closing: !open,
-    animations: [
-      panel.animate([{ width: `${from}px` }, { width: `${to}px` }], options),
-      copy.animate(open ? [shut, shown] : [shown, shut], options),
-    ],
-    timer: window.setTimeout(() => endCopyMotion(panel), ms),
+    animations,
+    stop: endAfter(animations[0], total, () => endCopyMotion(panel)),
   };
+  // Team slides into About's place: its scroll line (on the panel) follows it every frame.
+  // Placed only on resize, it trailed a frame behind, outside the panel's edge, and vanished
+  // for most of the motion.
+  const motion = copyMotion;
+  const follow = () => {
+    if (copyMotion !== motion) return;
+    placeTeamLine(panel);
+    requestAnimationFrame(follow);
+  };
+  requestAnimationFrame(follow);
+  // Ends on the motion's own last frame (see setTeamOpen).
+  animations[0].onfinish = () => endCopyMotion(panel);
 }
 
 function openAbout(moveFocus) {
@@ -583,7 +679,6 @@ function openAbout(moveFocus) {
   aboutOpen = true;
   const panel = aboutPanel(header);
   panel?.style.setProperty('--about-from', `${Math.round(stripWidth)}px`);
-  panel?.style.removeProperty('--about-w-end');
   if (panel) panel.dataset.menuWidth = String(Math.round(menuWidth));
   if (panel) {
     panel.hidden = false;
@@ -630,6 +725,10 @@ function settleMenuAtOnce(header) {
     });
   });
   header.querySelector('.site-header__nav')?.getAnimations().forEach((animation) => animation.finish());
+  // Work's List and Stack are hidden while the menu is open. Coming back from About they were
+  // shown at full strength for a moment and then faded out (their fade-out transition ran from
+  // About's layout): they go at once instead.
+  header.querySelector('[data-work-views]')?.getAnimations().forEach((animation) => animation.finish());
 }
 
 function finishAboutClose(moveFocus) {
@@ -644,34 +743,19 @@ function finishAboutClose(moveFocus) {
 /** Closes about and opens the menu, so About is a button again. */
 function closeAboutToNav(moveFocus) {
   const header = document.querySelector('.site-header');
-  if (!aboutOpen || !header || header.hasAttribute('data-about-closing')) return;
+  if (!aboutOpen || !header || header.hasAttribute('data-about-closing') || foldPending) return;
   const panel = aboutPanel(header);
   if (!panel || reducedMotion.matches) {
     closeNewsWithAbout();
     finishAboutClose(moveFocus);
     return;
   }
-  const grow = growMs(header);
-
-  // Desktop, as on the client's preview: the windows fold into one strip, then the strip
-  // shrinks onto the About button's place, uncovering the menu row, already back where it was
-  // (handBackStrip). It used to narrow, empty, to the menu's width and then swap to the menu,
-  // which read as a strange extra step, and later the menu regrew under it, which read as
-  // its entrance playing again (the client's notes).
+  // Desktop, the client's notes: one box, width and height coming in together, lands on the
+  // About tab in one movement, its edges covering the windows' contents as they pass, with the
+  // open menu in place the whole time (foldWindowsOnto). It used to fold into a long strip,
+  // the text fading out while the panel was still large, and only then shorten.
   if (!phone.matches) {
-    // News folds with About; it is put away when the strip hands back (handBackStrip).
-    closeNewsFolding();
-    // Fold only: the windows keep their width while they close up and down.
-    panel.style.setProperty('--about-w-end', '1');
-    header.setAttribute('data-about-closing', '');
-    endAboutClose = (event) => {
-      if (event && (event.target !== panel || event.propertyName !== '--about')) return;
-      clearAboutMotion();
-      handBackStrip(header, panel, moveFocus);
-    };
-    panel.addEventListener('transitionend', endAboutClose);
-    // Fallback for a background tab, which never runs the transition.
-    aboutMotion = window.setTimeout(endAboutClose, grow + 100);
+    foldWindowsOnto(header, panel, moveFocus);
     return;
   }
 
@@ -689,9 +773,8 @@ function closeAboutToNav(moveFocus) {
 
 /**
  * A plain red box, `from` (a viewport rect), folding onto the About button's live box over
- * one opening length, then taken away. Desktop and phone About closes both end with it. It sits
- * at z-index 1, under the phone menu column (2 in header.css) and the desktop + (2 below), so
- * the menu shows the whole time.
+ * one opening length, then taken away. The phone About close ends with it. It sits at
+ * z-index 1, under the phone menu column (2 in header.css), so the menu shows the whole time.
  */
 function foldGhostOnto(header, from) {
   const aboutLink = header.querySelector('[data-about-open]');
@@ -740,17 +823,11 @@ function foldGhostOnto(header, from) {
 }
 
 let foldGhost = null;
-let stripToggle = null;
 
-/** Takes away the folding box of an About close (foldGhostOnto), and the +'s temporary stacking. */
+/** Takes away the folding box of an About close (foldGhostOnto, foldWindowsOnto). */
 function clearFoldGhost() {
   foldGhost?.remove();
   foldGhost = null;
-  if (stripToggle) {
-    stripToggle.style.position = '';
-    stripToggle.style.zIndex = '';
-    stripToggle = null;
-  }
 }
 
 /** The shared opening and closing length (--grow-duration), in ms. */
@@ -758,37 +835,250 @@ function growMs(header) {
   return parseFloat(getComputedStyle(header).getPropertyValue('--grow-duration')) * 1000 || 500;
 }
 
-/** Desktop: the folded windows hand back to the menu row (see closeAboutToNav). */
-function handBackStrip(header, panel, moveFocus) {
-  if (!aboutOpen) return;
-  // The strip on screen: from News (when it sits beside About) to the end of About's windows,
-  // on the header row.
-  const logo = header.querySelector('.site-header__logo')?.getBoundingClientRect();
-  const news = header.querySelector('[data-news-panel]:not([hidden])')?.getBoundingClientRect();
-  const windows = panel.getBoundingClientRect();
-  if (!logo || windows.width < 1) {
+/**
+ * Desktop: About's windows (News beside them too) close onto the About tab in the menu, the
+ * client's notes. The menu is back at once, settled where it was, and stays in front. Behind it, a copy of the
+ * windows as they were stays still while one box clips it, its four edges running together
+ * from around the windows to the About tab's box over one opening length on the site's curve,
+ * so the edges cover the text and pictures where they sit. It ends under the About tab's own
+ * box, then goes. Nothing fades.
+ */
+function foldWindowsOnto(header, panel, moveFocus) {
+  const aboutLink = header.querySelector('[data-about-open]');
+  const news = header.querySelector('[data-news-panel]:not([hidden])');
+  // Anything still moving (a window folding away on its own x, News closing) holds still where
+  // it is until the copy takes over, and the copy keeps it as it was there. Landing it at once
+  // instead snapped a half-folded Team shut and brought "Meet our team" in, just before the
+  // copy started closing.
+  const moving = [...panel.getAnimations({ subtree: true }), ...(news?.getAnimations({ subtree: true }) || [])];
+  moving.forEach((animation) => animation.pause());
+  const windows = [news, panel].filter((element) => element?.getClientRects().length);
+  // The box starts around the windows that show (the panel is as tall as About even when only
+  // the shorter Team is left).
+  const parts = [news, ...panel.querySelectorAll(':scope > .about-panel__copy, :scope > .about-panel__team')]
+    .filter((element) => element?.getClientRects().length)
+    .map((element) => element.getBoundingClientRect())
+    .filter((rect) => rect.width > 0 && rect.height > 0);
+  if (!aboutLink || !parts.length) {
+    endCopyMotion(panel);
+    endTeamMotion(panel);
+    moving.forEach((animation) => animation.cancel());
+    hideNewsNow();
     finishAboutClose(moveFocus);
     return;
   }
-  const stripLeft = news && news.width > 0 ? Math.min(news.left, windows.left) : windows.left;
-  const stripRight = windows.right;
+  const boxes = windows.map((element) => element.getBoundingClientRect());
+  const left = Math.min(...parts.map((rect) => rect.left));
+  const top = Math.min(...parts.map((rect) => rect.top));
+  const from = new DOMRect(left, top, Math.max(...parts.map((rect) => rect.right)) - left, Math.max(...parts.map((rect) => rect.bottom)) - top);
 
+  clearFoldGhost();
+  // A stand-in for the header in its About state, so the copies keep the styles that state
+  // gives the windows. Behaviour styles, inline, because it only lives for this motion.
+  const layer = document.createElement('div');
+  layer.className = 'site-header';
+  // News closing on its own x keeps its closing styles (its text faded out) in the copy.
+  ['data-about', 'data-news', 'data-news-closing'].forEach((name) => {
+    if (header.hasAttribute(name)) layer.setAttribute(name, '');
+  });
+  layer.setAttribute('aria-hidden', 'true');
+  layer.inert = true;
+  Object.assign(layer.style, {
+    position: 'absolute',
+    inset: 'auto',
+    left: '0px',
+    top: '0px',
+    width: '0px',
+    height: '0px',
+    margin: '0px',
+    padding: '0px',
+    display: 'block',
+    transform: 'none',
+    translate: 'none',
+    // Under the logo, the menu and the +, over the page.
+    zIndex: '-1',
+    pointerEvents: 'none',
+    // Hidden until its pictures are ready (see below).
+    visibility: 'hidden',
+  });
+  const copies = windows.map((element, index) => {
+    const copy = element.cloneNode(true);
+    copy.removeAttribute('id');
+    copy.querySelectorAll('[id]').forEach((child) => child.removeAttribute('id'));
+    // The thin white scroll lines (beside the News pictures and the Team portraits) say there is
+    // more to scroll; closing, they read as a scroll bar left in the shrinking box.
+    holdMotion(element, copy);
+    copy.querySelectorAll('[data-news-scroll], [data-team-scroll]').forEach((line) => line.remove());
+    Object.assign(copy.style, {
+      position: 'absolute',
+      margin: '0px',
+      transition: 'none',
+      width: `${boxes[index].width}px`,
+      height: `${boxes[index].height}px`,
+    });
+    layer.append(copy);
+    return copy;
+  });
+  header.append(layer);
+  foldGhost = layer;
+
+  // Scrolled and filled in as they were.
+  windows.forEach((element, index) => {
+    const copied = [copies[index], ...copies[index].querySelectorAll('*')];
+    [element, ...element.querySelectorAll('*')].forEach((original, n) => {
+      const twin = copied[n];
+      if (!twin) return;
+      if (original.scrollTop || original.scrollLeft) {
+        twin.scrollTop = original.scrollTop;
+        twin.scrollLeft = original.scrollLeft;
+      }
+      if ('value' in original && original.value !== undefined && twin.value !== original.value) twin.value = original.value;
+    });
+  });
+
+  // The copied pictures are new images to the browser: drawn at once, they were blank for a
+  // frame or two while they decoded (6 to 23ms here), and the windows flickered as the close
+  // began. The copy waits, hidden, until they are decoded (at most 150ms), while the real
+  // windows stay on screen; then it takes their place.
+  // Only the pictures that show: the rest (a closed Team's portraits) are never seen, and
+  // waiting for them to load held the close for the whole 150ms.
+  const pictures = windows.flatMap((element, index) => {
+    const originals = [...element.querySelectorAll('img')];
+    const twins = [...copies[index].querySelectorAll('img')];
+    return twins.filter((twin, n) => originals[n]?.getClientRects().length);
+  });
+  pictures.forEach((picture) => {
+    picture.loading = 'eager';
+    picture.decoding = 'sync';
+  });
+  foldPending = true;
+  Promise.race([
+    Promise.all(pictures.map((picture) => picture.decode().catch(() => {}))),
+    new Promise((resolve) => window.setTimeout(resolve, 150)),
+  ]).then(() => {
+    foldPending = false;
+    // Something else took About away meanwhile, or is (a page change, leaveAbout): nothing to fold.
+    if (foldGhost !== layer || !aboutOpen || header.hasAttribute('data-about-closing')) {
+      if (foldGhost === layer) clearFoldGhost();
+      moving.forEach((animation) => {
+        if (animation.playState === 'paused') animation.play();
+      });
+      return;
+    }
+    // The real windows go now: their held motions end with them.
+    endCopyMotion(panel);
+    endTeamMotion(panel);
+    endTabSwap();
+    moving.forEach((animation) => {
+      if (animation.playState === 'paused') animation.cancel();
+    });
+    layer.style.visibility = '';
+    swapWindowsForCopy(header, layer, copies, boxes, from, aboutLink, moveFocus);
+  });
+}
+
+/**
+ * Gives `copy` (a fresh clone of `element`) the values `element` and everything in it show
+ * mid-motion (a fold's clip, a fade's opacity, a width or News's --news), inline, so the copy
+ * looks exactly like the windows held still. Set before the copy is in the page, so nothing
+ * in it transitions to them.
+ */
+function holdMotion(element, copy) {
+  const originals = [element, ...element.querySelectorAll('*')];
+  const twins = [copy, ...copy.querySelectorAll('*')];
+  originals.forEach((original, n) => {
+    const twin = twins[n];
+    const animations = original.getAnimations?.() || [];
+    if (!twin || !animations.length) return;
+    const style = getComputedStyle(original);
+    animations.forEach((animation) => {
+      const properties = animation.transitionProperty
+        ? [animation.transitionProperty]
+        : Object.keys(animation.effect?.getKeyframes()[0] || {})
+            .filter((key) => !['offset', 'computedOffset', 'easing', 'composite'].includes(key))
+            .map((key) => (key.startsWith('--') ? key : key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)));
+      properties.forEach((property) => twin.style.setProperty(property, style.getPropertyValue(property)));
+    });
+  });
+}
+
+/** Set while the About close waits for its copy's pictures (foldWindowsOnto). */
+let foldPending = false;
+
+/** The second half of foldWindowsOnto: the copy takes the windows' place and folds away. */
+function swapWindowsForCopy(header, layer, copies, boxes, from, aboutLink, moveFocus) {
+  // The menu, back at once and settled, in front of the copy.
   hideNewsNow();
   hideAbout();
-  // The menu is back in place at once, under the strip (settleMenuAtOnce); the strip then
-  // shrinks onto the About button, uncovering it, so nothing replays its entrance.
   applyNav(true, moveFocus, undefined, { fromAbout: true });
   settleMenuAtOnce(header);
   reopenArchiveBar();
 
-  // The strip shrinks onto the About button. The + stays on top of it as it travels with
-  // the growing row (a behaviour style, only for this motion).
-  const toggle = header.querySelector('.site-header__toggle');
-  if (!toggle) return;
-  foldGhostOnto(header, new DOMRect(stripLeft, logo.top, stripRight - stripLeft, logo.height));
-  toggle.style.position = 'relative';
-  toggle.style.zIndex = '2';
-  stripToggle = toggle;
+  // The layer covers the screen, measured once the header is back in its menu state. It needs
+  // a real box: Chrome runs a clip-path animation on the compositor, sized from the element's
+  // own box, and on a 0 × 0 layer the clip didn't show at all while it played (only paused).
+  const corner = layer.getBoundingClientRect();
+  Object.assign(layer.style, {
+    left: `${-corner.left}px`,
+    top: `${-corner.top}px`,
+    width: `${document.documentElement.clientWidth}px`,
+    height: `${window.innerHeight}px`,
+  });
+  // Each copy exactly where its window was on screen. The second pass takes off whatever a
+  // copy's own styles add to where it is placed.
+  const origin = layer.getBoundingClientRect();
+  copies.forEach((copy, index) => {
+    copy.style.left = `${boxes[index].left - origin.left}px`;
+    copy.style.top = `${boxes[index].top - origin.top}px`;
+    const at = copy.getBoundingClientRect();
+    copy.style.left = `${2 * boxes[index].left - at.left - origin.left}px`;
+    copy.style.top = `${2 * boxes[index].top - at.top - origin.top}px`;
+  });
+
+  const to = aboutLink.getBoundingClientRect();
+  const clip = (rect) => {
+    const l = rect.left - origin.left;
+    const t = rect.top - origin.top;
+    const r = rect.right - origin.left;
+    const b = rect.bottom - origin.top;
+    return `polygon(${l}px ${t}px, ${r}px ${t}px, ${r}px ${b}px, ${l}px ${b}px)`;
+  };
+  // Where the box travels past the windows (Team alone sits beside the About tab), there is no
+  // copy to show: plain red under the copies there, with a hole where the windows were, so the
+  // box stays solid and the gaps between windows don't turn red.
+  const under = document.createElement('div');
+  // The windows' box, measured from the corner of the red area.
+  const pathLeft = Math.min(from.left, to.left);
+  const pathTop = Math.min(from.top, to.top);
+  const hole = [from.left - pathLeft, from.top - pathTop, from.right - pathLeft, from.bottom - pathTop];
+  Object.assign(under.style, {
+    position: 'absolute',
+    left: `${pathLeft - origin.left}px`,
+    top: `${pathTop - origin.top}px`,
+    width: `${Math.max(from.right, to.right) - pathLeft}px`,
+    height: `${Math.max(from.bottom, to.bottom) - pathTop}px`,
+    background: 'var(--foreground-color)',
+    clipPath: `polygon(evenodd, 0px 0px, 100% 0px, 100% 100%, 0px 100%, 0px 0px, ${hole[0]}px ${hole[1]}px, ${hole[0]}px ${hole[3]}px, ${hole[2]}px ${hole[3]}px, ${hole[2]}px ${hole[1]}px, ${hole[0]}px ${hole[1]}px)`,
+  });
+  layer.prepend(under);
+  const grow = growMs(header);
+  const fold = layer.animate([{ clipPath: clip(from) }, { clipPath: clip(to) }], {
+    duration: grow,
+    easing: uiEasing(),
+    fill: 'forwards',
+  });
+  const done = () => {
+    if (foldGhost === layer) clearFoldGhost();
+  };
+  fold.onfinish = done;
+  // A background tab never runs the animation: take the copy away anyway. While it still
+  // plays (slowed down in DevTools), wait for its own end.
+  const fallback = () => {
+    if (foldGhost !== layer) return;
+    if (!document.hidden && fold.playState === 'running') window.setTimeout(fallback, 100);
+    else done();
+  };
+  window.setTimeout(fallback, grow + 150);
 }
 
 // A product handing its title back to the Merch page has already slid it into place
@@ -1437,7 +1727,8 @@ document.addEventListener('click', (event) => {
   if (teamClose) {
     const panel = teamClose.closest('[data-about-panel]');
     // The last window open: the whole panel goes back to the menu.
-    if (panel?.hasAttribute('data-copy-closed')) closeAboutToNav(teamClose.matches(':focus-visible'));
+    // About already closed, or folding away on its own x (the same, see teamWindowOpen).
+    if (panel?.hasAttribute('data-copy-closed') || copyMotion?.closing) closeAboutToNav(teamClose.matches(':focus-visible'));
     else setTeamOpen(panel, false);
     return;
   }

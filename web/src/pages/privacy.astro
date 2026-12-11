@@ -1,7 +1,94 @@
 ---
+import '../styles/pages/legal.css';
+import { stegaClean } from '@sanity/client/stega';
 import Base from '../layouts/Base.astro';
+import { getSettings } from '../lib/content.js';
+
+// What this page says follows what the site actually does: no analytics, no advertising, no
+// cookies of its own; the contact and newsletter fields open the visitor's own email app
+// (header.js); Vimeo is embedded with dnt=1 (lib/video.js); the mirror's camera and microphone
+// stay in the browser (mirror.js). Update it if any of that changes.
+const settings = await getSettings();
+const email = stegaClean(settings.email ?? '');
 ---
 
 <Base title="Privacy Policy">
-  <h1 class="page-title">Privacy Policy</h1>
+  <article class="legal">
+    <h1 class="page-title">Privacy Policy</h1>
+    <p class="legal__updated">Last updated: 10 December 2026</p>
+
+    <p>
+      This policy explains what personal data Crystal (“we”, “us”) collects when you visit this website, why,
+      and what your rights are. We keep it short because we collect very little.
+    </p>
+
+    <h2>Who is responsible</h2>
+    <p>
+      Crystal is responsible for the personal data described here.{' '}
+      {email ? <>You can reach us at <a href={`mailto:${email}`}>{email}</a>.</> : 'You can reach us through the contact details on this website.'}
+    </p>
+
+    <h2>What we collect</h2>
+    <h3>When you email us</h3>
+    <p>
+      The “Get in touch” form and the email field in the footer don’t send anything through this website. They open
+      your own email app with a message addressed to us. If you send it, we receive your email address, your name if
+      your email includes it, and whatever you write. We use it to reply to you, and, if you signed up through the
+      footer, to send you occasional news from the studio. You can ask us to stop at any time.
+    </p>
+
+    <h3>When you browse</h3>
+    <p>
+      Like every website, ours is delivered by servers that receive technical information with each request: your IP
+      address, your browser and device type, the page you asked for and the time. Our hosting and content providers
+      (listed below) use it to deliver the site, keep it secure and fix problems. We don’t use it to identify you, and
+      we don’t run analytics, advertising or tracking of any kind.
+    </p>
+
+    <h3>Camera and microphone</h3>
+    <p>
+      One hidden part of the site can use your camera and microphone, only after you allow it in your browser. The
+      picture and sound are processed on your device to draw the effect on screen. They are never recorded, stored or
+      sent to us or anyone else, and they stop when you leave that page.
+    </p>
+
+    <h2>Why we’re allowed to use it</h2>
+    <p>
+      We reply to your messages because you asked us to (taking steps at your request), send news only with your
+      consent, and handle technical request data because we have a legitimate interest in running a secure, working
+      website.
+    </p>
+
+    <h2>Who else handles it</h2>
+    <p>
+      We use service providers to host the website, store and deliver our images and videos, and play some of our
+      videos. They only process data to provide those services to us. Video players are loaded with tracking turned
+      off. Any email you send us is carried by your email provider and ours.
+    </p>
+    <p>
+      Some of these providers are based outside the UK and the European Economic Area. Where data leaves the UK or the
+      European Economic Area, they protect it with the safeguards the law requires, such as standard contractual
+      clauses. We don’t sell or share your data with anyone else.
+    </p>
+
+    <h2>How long we keep it</h2>
+    <p>
+      We keep emails for as long as we’re in conversation with you and for a reasonable time afterwards, and keep your
+      newsletter address until you ask us to remove it. Our providers keep technical logs for a short period set by
+      them.
+    </p>
+
+    <h2>Your rights</h2>
+    <p>
+      You can ask us for a copy of your data, ask us to correct or delete it, object to how we use it, or withdraw your
+      consent to receive news. Email us and we’ll answer within one month. If you’re not happy with how we handle your
+      data, you can also complain to the data protection authority in your country.
+    </p>
+
+    <h2>Cookies</h2>
+    <p>Our <a href="/cookies">Cookies Policy</a> explains what this website stores in your browser.</p>
+
+    <h2>Changes</h2>
+    <p>If we change how we handle personal data, we’ll update this page and the date at the top.</p>
+  </article>
 </Base>
