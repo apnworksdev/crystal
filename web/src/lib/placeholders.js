@@ -223,3 +223,6 @@ export const settings = {
   ],
   isPlaceholder: true,
 };
+
+// The legal pages have no sample documents: getLegalPage shows the starting text in legal-defaults.js.
+export const legal = {};

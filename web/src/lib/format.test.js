@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buyHref, creditRows, formatPrice, formatPlayerTime } from './format.js';
+import { buyHref, creditRows, formatLongDate, formatPrice, formatPlayerTime } from './format.js';
 
 test('Buy emails the studio with the item in the subject', () => {
   assert.equal(buyHref('hi@crystal.studio', 'Tour Tee'), 'mailto:hi@crystal.studio?subject=Merch%3A%20Tour%20Tee');
@@ -47,4 +47,12 @@ test('the time is m:ss, with hours for a video an hour or longer', () => {
   assert.equal(formatPlayerTime(65, 3600), '0:01:05');
   assert.equal(formatPlayerTime(72), '01:12');
   assert.equal(formatPlayerTime(NaN), '00:00');
+});
+
+test('formatLongDate writes a Sanity date as day, month and year', () => {
+  assert.equal(formatLongDate('2026-12-10'), '10 December 2026');
+  assert.equal(formatLongDate('2027-01-05'), '5 January 2027');
+  assert.equal(formatLongDate(''), '');
+  assert.equal(formatLongDate(undefined), '');
+  assert.equal(formatLongDate('2026-13-01'), '');
 });

@@ -52,6 +52,7 @@ lib/          data and helpers, no browser code
   wordmark.js     the client's CRYSTAL wordmark (Modulizer, glyph set V3): letter shapes, width balancing,
                   the wave, bass/mid/treble analysis and layout. No DOM
   format.js also has formatPlayerTime (the player's time: mm:ss, h:mm:ss from an hour)
+  legal-defaults.js the starting Privacy and Cookies text, as Sanity rich text
   fit.js          containBox: where a contained (letterboxed) picture sits in its box; the »« effect
                   is drawn over exactly that part
 pages/        one file per route
@@ -207,7 +208,9 @@ web/src/styles/
 | `aboutPage` | Single document | `content` (rich text) and a `team` array. Shown in the header About panel |
 | `siteSettings` | Single document | Site name, SEO description, email, social links, `news` (items with a title, a `body` of pictures and text blocks in any order, and an optional title link; an item's older `images` still show until they are moved into `body`, see `studio/migrations/news-body`). Opens in the header only with About |
 | `media` | Object | `kind` is `video` or `image`. A video is an uploaded file (`videoFile`, used first) or a link (`videoUrl`): Vimeo, or a direct MP4. Uploaded files are served by Sanity's CDN, which only lets an origin read them (the WebGL effect, the real-sound logo) if it's in the project's CORS origins; elsewhere they still play. Only an MP4 its host shares (CORS) lets the logo follow the real sound and gets the WebGL slice shift with soft cuts; Vimeo moves the logo with a random stand-in and gets the SVG version, with hard cuts |
+| `privacyPage`, `cookiesPage` | Single documents | `title`, `updated` (a date) and `content` (`legalText`). Shown at /privacy and /cookies. While `content` is empty the starting text in `lib/legal-defaults.js` shows; `studio/scripts/seed-legal.js` copies it into the Studio once |
 | `richText` | Array | Paragraphs, bold, italic and links only |
+| `legalText` | Array | Like `richText`, plus headings (h2, h3), bullet lists and site-relative links (/privacy) |
 
 Single documents have fixed IDs equal to their type name and are listed in `SINGLETONS` in
 `studio/schemaTypes/index.js`. When adding a content type, also add it to `CONTENT_TYPES` there, for the

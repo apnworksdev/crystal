@@ -130,3 +130,44 @@ export const richText = defineType({
     }),
   ],
 });
+
+/** Longer text with headings and bullet lists, for the legal pages. Links may be site paths (/cookies). */
+export const legalText = defineType({
+  name: 'legalText',
+  title: 'Text',
+  type: 'array',
+  of: [
+    defineArrayMember({
+      type: 'block',
+      styles: [
+        { title: 'Paragraph', value: 'normal' },
+        { title: 'Heading', value: 'h2' },
+        { title: 'Subheading', value: 'h3' },
+      ],
+      lists: [{ title: 'Bullets', value: 'bullet' }],
+      marks: {
+        decorators: [
+          { title: 'Bold', value: 'strong' },
+          { title: 'Italic', value: 'em' },
+        ],
+        annotations: [
+          {
+            name: 'link',
+            title: 'Link',
+            type: 'object',
+            fields: [
+              defineField({
+                name: 'href',
+                title: 'URL',
+                type: 'url',
+                description: 'A full address, an email as mailto:name@example.com, or a page of this site such as /privacy.',
+                validation: (rule) =>
+                  rule.required().uri({ scheme: ['http', 'https', 'mailto'], allowRelative: true }),
+              }),
+            ],
+          },
+        ],
+      },
+    }),
+  ],
+});

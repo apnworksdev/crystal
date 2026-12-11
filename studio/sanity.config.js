@@ -32,6 +32,8 @@ export default defineConfig({
             singleton(S, 'aboutPage', 'About page'),
             S.divider(),
             singleton(S, 'siteSettings', 'Site settings'),
+            singleton(S, 'privacyPage', 'Privacy Policy'),
+            singleton(S, 'cookiesPage', 'Cookies Policy'),
           ]),
     }),
     presentationTool({

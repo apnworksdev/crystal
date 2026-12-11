@@ -2,56 +2,18 @@
 import '../styles/pages/legal.css';
 import { stegaClean } from '@sanity/client/stega';
 import Base from '../layouts/Base.astro';
-import { getSettings } from '../lib/content.js';
+import { getLegalPage } from '../lib/content.js';
+import { formatLongDate, richTextToHtml } from '../lib/format.js';
 
-// Matches what the site stores today: no cookies of its own, a few sessionStorage keys for the
-// page motion (Base.astro, cover.js, mirror.js), and Vimeo embedded with dnt=1 (lib/video.js).
-// If analytics or another embed is ever added, this page (and probably a consent banner) must change.
-const settings = await getSettings();
-const email = stegaClean(settings.email ?? '');
+// The text is edited in the Studio (Cookies Policy). Until it has some, lib/legal-defaults.js shows.
+const page = await getLegalPage('cookies');
+const updated = formatLongDate(page.updated);
 ---
 
-<Base title="Cookies Policy">
+<Base title={stegaClean(page.title)}>
   <article class="legal">
-    <h1 class="page-title">Cookies Policy</h1>
-    <p class="legal__updated">Last updated: 10 December 2026</p>
-
-    <p>
-      Cookies are small files a website saves in your browser. Many sites use them to track visitors. This one
-      doesn’t.
-    </p>
-
-    <h2>Our cookies</h2>
-    <p>
-      This website sets no cookies. We don’t use analytics, advertising or social media tracking, so there’s nothing to
-      accept or refuse, and that’s why you won’t see a cookie banner.
-    </p>
-
-    <h2>What we store in your browser</h2>
-    <p>
-      To make moving between pages smooth, the site keeps a few small notes in your browser’s session storage: for
-      example whether you’ve already seen the opening animation, whether you last chose the list or the stack on the
-      Work page, and where a project opened from so it can close back to the same place. They contain nothing about
-      you, are never sent to us, and are deleted automatically when you close the tab.
-    </p>
-
-    <h2>Embedded videos</h2>
-    <p>
-      Some project videos play in an external video player. We load it with its “do not track” setting, which stops it
-      from setting tracking cookies or collecting viewing analytics. The player may still store what it strictly needs for the
-      player to work, under its own policy.
-    </p>
-
-    <h2>Managing storage</h2>
-    <p>
-      You can block or delete cookies and site data at any time in your browser’s settings. The site will keep working;
-      only the page-to-page animations may start from the beginning.
-    </p>
-
-    <h2>Questions</h2>
-    <p>
-      {email ? <>Email us at <a href={`mailto:${email}`}>{email}</a>.</> : 'Use the contact details on this website.'}{' '}
-      Our <a href="/privacy">Privacy Policy</a> explains how we handle personal data.
-    </p>
+    <h1 class="page-title">{page.title}</h1>
+    {updated && <p class="legal__updated">Last updated: {updated}</p>}
+    <Fragment set:html={richTextToHtml(page.content)} />
   </article>
 </Base>

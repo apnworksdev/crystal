@@ -62,3 +62,14 @@ export function formatPlayerTime(seconds, length = 0) {
   }
   return `${String(minutes).padStart(2, '0')}:${secs}`;
 }
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+/** A Sanity date (2026-12-10) as the legal pages write it: 10 December 2026. Anything else gives ''. */
+export function formatLongDate(value) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value ?? ''));
+  if (!match) return '';
+  const [, year, month, day] = match;
+  const name = MONTHS[Number(month) - 1];
+  return name ? `${Number(day)} ${name} ${year}` : '';
+}

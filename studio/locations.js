@@ -12,6 +12,8 @@ const STATIC = {
     tone: 'positive',
     locations: [{ title: 'Home', href: '/' }],
   },
+  privacyPage: { locations: [{ title: 'Privacy Policy', href: '/privacy' }] },
+  cookiesPage: { locations: [{ title: 'Cookies Policy', href: '/cookies' }] },
 };
 
 /** Where a project can be opened. No page means the archive, when it is listed there. */

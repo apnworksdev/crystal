@@ -1,7 +1,9 @@
 import { createClient } from '@sanity/client';
+import { stegaClean } from '@sanity/client/stega';
 import { createImageUrlBuilder } from '@sanity/image-url';
 import { getSecret, SANITY_DATASET, SANITY_PROJECT_ID, SANITY_STUDIO_URL, SITE_MODE } from 'astro:env/server';
 import * as placeholders from './placeholders.js';
+import { legalDefaults } from './legal-defaults.js';
 import { projectHasPage } from './pages.js';
 import { toVideo } from './video.js';
 
@@ -82,6 +84,10 @@ const QUERIES = {
   about: `*[_type == "aboutPage"][0] {
     content,
     team[] { _key, name, position, description, favouriteTrack, image ${IMAGE} }
+  }`,
+  legal: `{
+    "privacy": *[_type == "privacyPage"][0] { title, updated, content },
+    "cookies": *[_type == "cookiesPage"][0] { title, updated, content }
   }`,
 };
 
@@ -193,6 +199,7 @@ const TRANSFORMS = {
     if (!content.length && !team.length) return placeholders.about;
     return { content, team };
   },
+  legal: (legal) => legal ?? {},
 };
 
 // A static build makes one request per query, however many pages ask.
@@ -213,6 +220,21 @@ export const getProjects = () => load('projects');
 export const getAwards = () => load('awards');
 export const getProducts = () => load('products');
 export const getAbout = () => load('about');
+
+/**
+ * A legal page ('privacy' or 'cookies'): its title, last-updated date and text. Until its Studio
+ * document has text, the starting text in legal-defaults.js shows, linked to the site's email.
+ */
+export async function getLegalPage(page) {
+  const [legal, settings] = await Promise.all([load('legal'), getSettings()]);
+  const fallback = legalDefaults(stegaClean(settings.email ?? ''))[page];
+  const stored = legal?.[page] ?? {};
+  return {
+    title: stored.title || fallback.title,
+    updated: stegaClean(stored.updated ?? '') || (stored.content?.length ? '' : fallback.updated),
+    content: stored.content?.length ? stored.content : fallback.content,
+  };
+}
 
 /** One product by its page address. */
 export const getProduct = async (slug) => (await getProducts()).find((product) => product.slug === slug);
